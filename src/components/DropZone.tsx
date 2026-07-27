@@ -1,14 +1,16 @@
-import { useState, useRef, DragEvent } from 'react'
+import { useState, type DragEvent } from 'react'
+import { useI18n } from '../i18n/index'
+import { platform, type FolderRef } from '../platform/index'
 
 interface DropZoneProps {
-  onFolderSelect: (path: string) => void
+  onFolderSelect: (ref: FolderRef) => void
   disabled: boolean
 }
 
 export function DropZone({ onFolderSelect, disabled }: DropZoneProps) {
+  const { t } = useI18n()
   const [isDragging, setIsDragging] = useState(false)
   const [inputValue, setInputValue] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
 
   function handleDragOver(e: DragEvent) {
     e.preventDefault()
@@ -20,34 +22,28 @@ export function DropZone({ onFolderSelect, disabled }: DropZoneProps) {
     setIsDragging(false)
   }
 
-  function handleDrop(e: DragEvent) {
+  async function handleDrop(e: DragEvent) {
     e.preventDefault()
     setIsDragging(false)
     if (disabled) return
-    const file = e.dataTransfer.files[0]
-    if (!file) return
-    const filePath = (file as File & { path: string }).path
-    if (filePath) {
-      setInputValue(filePath)
-      onFolderSelect(filePath)
+    const ref = await platform.folderFromDrop(e.nativeEvent)
+    if (ref) {
+      setInputValue(ref.label)
+      onFolderSelect(ref)
     }
   }
 
-  function handleBrowse() {
-    window.electronAPI.selectFolder().then(selected => {
-      if (selected) {
-        setInputValue(selected)
-        onFolderSelect(selected)
-      }
-    })
+  async function handleBrowse() {
+    const ref = await platform.pickFolder('readwrite')
+    if (ref) {
+      setInputValue(ref.label)
+      onFolderSelect(ref)
+    }
   }
 
   function handleInputSubmit() {
-    if (inputValue.trim()) onFolderSelect(inputValue.trim())
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Enter') handleInputSubmit()
+    const ref = platform.folderFromPath(inputValue)
+    if (ref) onFolderSelect(ref)
   }
 
   return (
@@ -69,43 +65,49 @@ export function DropZone({ onFolderSelect, disabled }: DropZoneProps) {
       }}
     >
       <span style={{ fontSize: 18, flexShrink: 0 }}>📁</span>
+
       <input
-        ref={inputRef}
         type="text"
         value={inputValue}
         onChange={e => setInputValue(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="폴더를 드래그하거나 경로를 입력하세요"
-        disabled={disabled}
+        onKeyDown={e => { if (e.key === 'Enter') handleInputSubmit() }}
+        placeholder={platform.supportsPathInput ? t.dropPlaceholder : t.dropPlaceholderWeb}
+        disabled={disabled || !platform.supportsPathInput}
+        readOnly={!platform.supportsPathInput}
         style={{ flex: 1, minWidth: 0 }}
       />
+
       <button
         onClick={handleBrowse}
         disabled={disabled}
         style={{
-          background: 'var(--surface-2)',
-          color: 'var(--text)',
+          background: platform.supportsPathInput ? 'var(--surface-2)' : 'var(--accent)',
+          color: platform.supportsPathInput ? 'var(--text)' : '#fff',
           padding: '6px 12px',
-          border: '1px solid var(--border)',
+          border: platform.supportsPathInput ? '1px solid var(--border)' : 'none',
           whiteSpace: 'nowrap',
           flexShrink: 0,
         }}
       >
-        탐색
+        {platform.supportsPathInput ? t.browse : t.selectFolder}
       </button>
-      <button
-        onClick={handleInputSubmit}
-        disabled={disabled || !inputValue.trim()}
-        style={{
-          background: 'var(--accent)',
-          color: '#fff',
-          padding: '6px 12px',
-          whiteSpace: 'nowrap',
-          flexShrink: 0,
-        }}
-      >
-        확인
-      </button>
+
+      {/* 경로 직접 입력은 Electron에서만 의미가 있다 */}
+      {platform.supportsPathInput && (
+        <button
+          onClick={handleInputSubmit}
+          disabled={disabled || !inputValue.trim()}
+          style={{
+            background: 'var(--accent)',
+            color: '#fff',
+            padding: '6px 12px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+          }}
+        >
+          {t.confirm}
+        </button>
+      )}
     </div>
   )
 }

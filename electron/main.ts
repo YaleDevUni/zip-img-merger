@@ -5,9 +5,9 @@ import { registerIpcHandlers } from './ipc/index'
 function createWindow() {
   const win = new BrowserWindow({
     width: 860,
-    height: 680,
+    height: 760,
     minWidth: 640,
-    minHeight: 700,
+    minHeight: 560,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,

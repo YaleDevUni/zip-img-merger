@@ -1,41 +1,45 @@
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
+import { useI18n } from '../i18n/index'
+import { platform, type FolderRef } from '../platform/index'
 
 interface OptionsPanelProps {
   deleteOriginals: boolean
-  outputPath: string
+  output: FolderRef | null
   outputFileName: string
   onDeleteOriginalsChange: (value: boolean) => void
-  onOutputPathChange: (path: string) => void
+  onOutputFolderChange: (ref: FolderRef) => void
   onOutputFileNameChange: (name: string) => void
   disabled: boolean
 }
 
 export function OptionsPanel({
   deleteOriginals,
-  outputPath,
+  output,
   outputFileName,
   onDeleteOriginalsChange,
-  onOutputPathChange,
+  onOutputFolderChange,
   onOutputFileNameChange,
   disabled,
 }: OptionsPanelProps) {
+  const { t } = useI18n()
   const [isDraggingOutput, setIsDraggingOutput] = useState(false)
 
-  function handleBrowseOutput() {
-    window.electronAPI.selectFolder().then(selected => {
-      if (selected) onOutputPathChange(selected)
-    })
+  async function handleBrowseOutput() {
+    const ref = await platform.pickFolder('readwrite')
+    if (ref) onOutputFolderChange(ref)
   }
 
-  function handleOutputDrop(e: React.DragEvent) {
+  async function handleOutputDrop(e: DragEvent) {
     e.preventDefault()
     setIsDraggingOutput(false)
     if (disabled) return
-    const file = e.dataTransfer.files[0]
-    if (file) {
-      const p = (file as File & { path: string }).path
-      if (p) onOutputPathChange(p)
-    }
+    const ref = await platform.folderFromDrop(e.nativeEvent)
+    if (ref) onOutputFolderChange(ref)
+  }
+
+  function handleOutputTyped(value: string) {
+    const ref = platform.folderFromPath(value)
+    if (ref) onOutputFolderChange(ref)
   }
 
   return (
@@ -49,9 +53,8 @@ export function OptionsPanel({
       gap: 8,
       flexShrink: 0,
     }}>
-      {/* Row 1: output path + filename */}
+      {/* Row 1: output folder + filename */}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        {/* output path */}
         <div
           onDragOver={e => { e.preventDefault(); if (!disabled) setIsDraggingOutput(true) }}
           onDragLeave={() => setIsDraggingOutput(false)}
@@ -69,10 +72,11 @@ export function OptionsPanel({
         >
           <input
             type="text"
-            value={outputPath}
-            onChange={e => onOutputPathChange(e.target.value)}
-            disabled={disabled}
-            placeholder="아웃풋 경로 (폴더 드래그 가능)"
+            value={output?.label ?? ''}
+            onChange={e => handleOutputTyped(e.target.value)}
+            disabled={disabled || !platform.supportsPathInput}
+            readOnly={!platform.supportsPathInput}
+            placeholder={platform.supportsPathInput ? t.outputPathPlaceholder : t.outputFolderPlaceholder}
             style={{ flex: 1, minWidth: 0 }}
           />
           <button
@@ -86,20 +90,18 @@ export function OptionsPanel({
               whiteSpace: 'nowrap',
             }}
           >
-            탐색
+            {platform.supportsPathInput ? t.browse : t.selectFolder}
           </button>
         </div>
 
-        {/* divider */}
         <span style={{ color: 'var(--border)', fontSize: 18, flexShrink: 0 }}>│</span>
 
-        {/* output filename */}
         <input
           type="text"
           value={outputFileName}
           onChange={e => onOutputFileNameChange(e.target.value)}
           disabled={disabled}
-          placeholder="파일명.zip"
+          placeholder={t.outputFileNamePlaceholder}
           style={{ flex: 1, minWidth: 0 }}
         />
       </div>
@@ -120,7 +122,7 @@ export function OptionsPanel({
           disabled={disabled}
           style={{ width: 14, height: 14, accentColor: 'var(--accent)', cursor: 'inherit' }}
         />
-        병합 후 원본 ZIP 삭제
+        {t.deleteOriginals}
       </label>
     </div>
   )

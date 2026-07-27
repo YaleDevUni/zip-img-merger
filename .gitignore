@@ -147,3 +147,6 @@ release/
 
 # Claude Code
 .claude/
+
+# Web build output
+dist-web/

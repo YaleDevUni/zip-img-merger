@@ -2,19 +2,39 @@ import { useState } from 'react'
 import { useMerge } from './hooks/useMerge'
 import { DropZone } from './components/DropZone'
 import { FileList } from './components/FileList'
+import { LanguagePicker } from './components/LanguagePicker'
 import { OptionsPanel } from './components/OptionsPanel'
 import { ProgressBar } from './components/ProgressBar'
+import { UnsupportedBrowser } from './components/UnsupportedBrowser'
+import { useI18n } from './i18n/index'
+import { translateError } from './i18n/errors'
+import { platform } from './platform/index'
 
 const THUMB_SIZES = [50, 80, 120, 200] as const
 type ThumbSize = typeof THUMB_SIZES[number]
 
 export default function App() {
-  const { state, setFolderPath, setDeleteOriginals, setOutputPath, setOutputFileName, reorderZips, removeZip, merge, reset } = useMerge()
-  const { zipFiles, deleteOriginals, outputPath, outputFileName, progress, status, result, error } = state
+  const { t } = useI18n()
+  const {
+    state,
+    setSourceFolder,
+    setDeleteOriginals,
+    setOutputFolder,
+    setOutputFileName,
+    reorderZips,
+    removeZip,
+    merge,
+    reset,
+  } = useMerge()
+  const { zipFiles, skipped, deleteOriginals, output, outputFileName, progress, status, result, scanError } = state
   const [thumbSize, setThumbSize] = useState<ThumbSize>(50)
 
+  if (!platform.available) return <UnsupportedBrowser />
+
   const isBusy = status === 'scanning' || status === 'merging'
-  const canMerge = status === 'ready' && zipFiles.length >= 2
+  const failureMessage = result && !result.success
+    ? translateError(t, result.errorCode, result.errorDetail, result.error)
+    : null
 
   return (
     <div style={{
@@ -27,55 +47,54 @@ export default function App() {
       margin: '0 auto',
       overflow: 'hidden',
     }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
         <div>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: 4 }}>
-            ZIP Image Merger
+            {t.appTitle}
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-            파일명 끝 숫자 순서로 ZIP 파일들을 하나로 병합합니다
+            {t.appSubtitle}
           </p>
         </div>
 
-        {/* Thumbnail size selector */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-          <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>썸네일 크기</span>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {THUMB_SIZES.map(size => (
-              <button
-                key={size}
-                onClick={() => setThumbSize(size)}
-                style={{
-                  background: thumbSize === size ? 'var(--accent)' : 'var(--surface-2)',
-                  color: thumbSize === size ? '#fff' : 'var(--text-muted)',
-                  border: `1px solid ${thumbSize === size ? 'var(--accent)' : 'var(--border)'}`,
-                  padding: '4px 8px',
-                  fontSize: 12,
-                  borderRadius: 4,
-                }}
-              >
-                {size}
-              </button>
-            ))}
+        <div style={{ display: 'flex', gap: 16, flexShrink: 0 }}>
+          {/* Thumbnail size selector */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{t.thumbSize}</span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {THUMB_SIZES.map(size => (
+                <button
+                  key={size}
+                  onClick={() => setThumbSize(size)}
+                  aria-pressed={thumbSize === size}
+                  style={{
+                    background: thumbSize === size ? 'var(--accent)' : 'var(--surface-2)',
+                    color: thumbSize === size ? '#fff' : 'var(--text-muted)',
+                    border: `1px solid ${thumbSize === size ? 'var(--accent)' : 'var(--border)'}`,
+                    padding: '4px 8px',
+                    fontSize: 12,
+                    borderRadius: 4,
+                  }}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
           </div>
+
+          <LanguagePicker />
         </div>
       </div>
 
-      {/* Drop zone — disabled while merging or after done */}
-      <DropZone
-        onFolderSelect={setFolderPath}
-        disabled={isBusy}
-      />
+      <DropZone onFolderSelect={setSourceFolder} disabled={isBusy} />
 
-      {/* Scanning indicator */}
       {status === 'scanning' && (
         <div style={{ color: 'var(--text-muted)', fontSize: 13, textAlign: 'center', padding: '8px 0' }}>
-          ZIP 파일 스캔 중...
+          {t.scanning}
         </div>
       )}
 
-      {/* No files found error */}
-      {error && status === 'idle' && (
+      {scanError === 'no-zips-found' && status === 'idle' && (
         <div style={{
           background: 'rgba(239,68,68,0.1)',
           border: '1px solid rgba(239,68,68,0.3)',
@@ -83,38 +102,49 @@ export default function App() {
           padding: '12px 16px',
           color: 'var(--error)',
           fontSize: 13,
+          flexShrink: 0,
         }}>
-          {error}
+          {t.noZipsFound}
         </div>
       )}
 
-      {/* File list preview */}
+      {/* Skipped (unreadable) ZIPs — never fail silently */}
+      {skipped.length > 0 && status !== 'done' && (
+        <div style={{
+          background: 'rgba(234,179,8,0.08)',
+          border: '1px solid rgba(234,179,8,0.3)',
+          borderRadius: 8,
+          padding: '10px 14px',
+          color: 'var(--warning)',
+          fontSize: 12,
+          flexShrink: 0,
+        }}>
+          {t.skippedZips(skipped.length, skipped.join(', '))}
+        </div>
+      )}
+
       {zipFiles.length > 0 && (
         <div style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
           <FileList zipFiles={zipFiles} onReorder={reorderZips} onRemove={removeZip} thumbSize={thumbSize} />
         </div>
       )}
 
-      {/* Bottom fixed area: options + button */}
-      {/* Options — shown when files are found or merging */}
       {(status === 'ready' || status === 'merging') && (
         <OptionsPanel
           deleteOriginals={deleteOriginals}
-          outputPath={outputPath}
+          output={output}
           outputFileName={outputFileName}
           onDeleteOriginalsChange={setDeleteOriginals}
-          onOutputPathChange={setOutputPath}
+          onOutputFolderChange={setOutputFolder}
           onOutputFileNameChange={setOutputFileName}
           disabled={status === 'merging'}
         />
       )}
 
-      {/* Progress bar */}
       {status === 'merging' && (
         <ProgressBar progress={progress} total={zipFiles.length} />
       )}
 
-      {/* Merge button */}
       {(status === 'ready' || status === 'merging') && (
         <button
           onClick={merge}
@@ -126,25 +156,26 @@ export default function App() {
             fontSize: 15,
             fontWeight: 600,
             borderRadius: 8,
+            flexShrink: 0,
           }}
         >
-          {status === 'merging' ? '병합 중...' : `ZIP ${zipFiles.length}개 병합하기`}
+          {status === 'merging' ? t.merging : t.mergeButton(zipFiles.length)}
         </button>
       )}
 
-      {/* Success result */}
-      {status === 'done' && result && (
+      {status === 'done' && result?.success && (
         <div style={{
           background: 'rgba(34,197,94,0.08)',
           border: '1px solid rgba(34,197,94,0.3)',
           borderRadius: 8,
           padding: '16px',
+          flexShrink: 0,
         }}>
           <div style={{ color: 'var(--success)', fontWeight: 600, marginBottom: 8 }}>
-            병합 완료
+            {t.mergeDone}
           </div>
           <div style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 4 }}>
-            총 {result.totalFiles}개 파일
+            {t.mergeDoneCount(result.totalFiles)}
           </div>
           <div style={{
             color: 'var(--text)',
@@ -158,6 +189,11 @@ export default function App() {
           }}>
             {result.outputFile}
           </div>
+          {result.deleteFailed && result.deleteFailed.length > 0 && (
+            <div style={{ color: 'var(--warning)', fontSize: 12, marginBottom: 12 }}>
+              {t.deleteFailed(result.deleteFailed.length, result.deleteFailed.join(', '))}
+            </div>
+          )}
           <button
             onClick={reset}
             style={{
@@ -167,24 +203,24 @@ export default function App() {
               border: '1px solid var(--border)',
             }}
           >
-            처음으로
+            {t.startOver}
           </button>
         </div>
       )}
 
-      {/* Error result */}
-      {status === 'error' && error && (
+      {status === 'error' && failureMessage && (
         <div style={{
           background: 'rgba(239,68,68,0.08)',
           border: '1px solid rgba(239,68,68,0.3)',
           borderRadius: 8,
           padding: '16px',
+          flexShrink: 0,
         }}>
           <div style={{ color: 'var(--error)', fontWeight: 600, marginBottom: 8 }}>
-            오류 발생
+            {t.errorTitle}
           </div>
           <div style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 12 }}>
-            {error}
+            {failureMessage}
           </div>
           <button
             onClick={reset}
@@ -195,7 +231,7 @@ export default function App() {
               border: '1px solid var(--border)',
             }}
           >
-            다시 시도
+            {t.retry}
           </button>
         </div>
       )}
