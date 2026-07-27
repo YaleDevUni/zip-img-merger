@@ -1,62 +1,79 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { ZipFileInfo, MergeOptions, MergeResult, MergeProgress } from '../types/index'
+import type { MergeResult, MergeProgress, ZipFileInfo } from '../types/index'
+import { deriveOutputFileName } from '../lib/sort'
+import { platform, type FolderRef } from '../platform/index'
 
-function deriveOutputFileName(zipFiles: ZipFileInfo[]): string {
-  if (zipFiles.length === 0) return 'merged.zip'
-  const base = zipFiles[0].name.replace(/\.zip$/i, '')
-  const stripped = base.replace(/[\s_\-]*\d+$/, '') || base
-  return stripped + '_merged.zip'
-}
+export type MergeStatus = 'idle' | 'scanning' | 'ready' | 'merging' | 'done' | 'error'
+
+/** 코드로 표현한 스캔 단계 오류 (UI에서 번역한다) */
+export type ScanError = 'no-zips-found' | null
 
 interface MergeState {
-  folderPath: string
+  source: FolderRef | null
+  output: FolderRef | null
   zipFiles: ZipFileInfo[]
+  skipped: string[]
   deleteOriginals: boolean
-  outputPath: string
   outputFileName: string
   progress: MergeProgress | null
-  status: 'idle' | 'scanning' | 'ready' | 'merging' | 'done' | 'error'
+  status: MergeStatus
   result: MergeResult | null
-  error: string | null
+  scanError: ScanError
+}
+
+const INITIAL_STATE: MergeState = {
+  source: null,
+  output: null,
+  zipFiles: [],
+  skipped: [],
+  deleteOriginals: true,
+  outputFileName: 'merged.zip',
+  progress: null,
+  status: 'idle',
+  result: null,
+  scanError: null,
 }
 
 export function useMerge() {
-  const [state, setState] = useState<MergeState>({
-    folderPath: '',
-    zipFiles: [],
-    deleteOriginals: true,
-    outputPath: '',
-    outputFileName: 'merged.zip',
-    progress: null,
-    status: 'idle',
-    result: null,
-    error: null,
-  })
+  const [state, setState] = useState<MergeState>(INITIAL_STATE)
 
-  useEffect(() => {
-    const unsubscribe = window.electronAPI.onMergeProgress((progress) => {
-      setState(prev => ({ ...prev, progress }))
-    })
-    return unsubscribe
-  }, [])
+  useEffect(() => platform.onProgress(progress => {
+    setState(prev => ({ ...prev, progress }))
+  }), [])
 
-  const setFolderPath = useCallback(async (folderPath: string) => {
-    if (!folderPath.trim()) return
-    setState(prev => ({ ...prev, folderPath, status: 'scanning', zipFiles: [], error: null }))
+  const setSourceFolder = useCallback(async (ref: FolderRef) => {
+    setState(prev => ({
+      ...prev,
+      source: ref,
+      status: 'scanning',
+      zipFiles: [],
+      skipped: [],
+      scanError: null,
+      result: null,
+    }))
     try {
-      const zipFiles = await window.electronAPI.scanFolder(folderPath)
+      const { files, skipped } = await platform.scanFolder(ref)
       setState(prev => ({
         ...prev,
-        zipFiles,
-        outputPath: folderPath,
-        outputFileName: deriveOutputFileName(zipFiles),
-        status: zipFiles.length > 0 ? 'ready' : 'idle',
-        error: zipFiles.length === 0
-          ? '번호로 끝나는 ZIP 파일을 찾지 못했습니다.'
-          : null,
+        zipFiles: files,
+        skipped,
+        output: ref,
+        outputFileName: deriveOutputFileName(files),
+        status: files.length > 0 ? 'ready' : 'idle',
+        scanError: files.length === 0 ? 'no-zips-found' : null,
       }))
     } catch (e) {
-      setState(prev => ({ ...prev, status: 'error', error: String(e) }))
+      setState(prev => ({
+        ...prev,
+        status: 'error',
+        result: {
+          success: false,
+          outputFile: '',
+          totalFiles: 0,
+          errorCode: 'unknown',
+          error: String(e),
+        },
+      }))
     }
   }, [])
 
@@ -64,8 +81,8 @@ export function useMerge() {
     setState(prev => ({ ...prev, deleteOriginals: value }))
   }, [])
 
-  const setOutputPath = useCallback((outputPath: string) => {
-    setState(prev => ({ ...prev, outputPath }))
+  const setOutputFolder = useCallback((ref: FolderRef) => {
+    setState(prev => ({ ...prev, output: ref }))
   }, [])
 
   const setOutputFileName = useCallback((outputFileName: string) => {
@@ -73,26 +90,36 @@ export function useMerge() {
   }, [])
 
   const merge = useCallback(async () => {
-    const options: MergeOptions = {
-      folderPath: state.folderPath,
+    if (!state.source || !state.output) return
+    const request = {
+      source: state.source,
+      output: state.output,
       zipFiles: state.zipFiles,
       deleteOriginals: state.deleteOriginals,
-      outputPath: state.outputPath,
       outputFileName: state.outputFileName,
     }
-    setState(prev => ({ ...prev, status: 'merging', progress: null, error: null }))
+    setState(prev => ({ ...prev, status: 'merging', progress: null }))
     try {
-      const result = await window.electronAPI.mergeZips(options)
+      const result = await platform.merge(request)
       setState(prev => ({
         ...prev,
         status: result.success ? 'done' : 'error',
         result,
-        error: result.error ?? null,
       }))
     } catch (e) {
-      setState(prev => ({ ...prev, status: 'error', error: String(e) }))
+      setState(prev => ({
+        ...prev,
+        status: 'error',
+        result: {
+          success: false,
+          outputFile: '',
+          totalFiles: 0,
+          errorCode: 'unknown',
+          error: String(e),
+        },
+      }))
     }
-  }, [state.folderPath, state.zipFiles, state.deleteOriginals, state.outputPath, state.outputFileName])
+  }, [state.source, state.output, state.zipFiles, state.deleteOriginals, state.outputFileName])
 
   const removeZip = useCallback((filePath: string) => {
     setState(prev => {
@@ -105,19 +132,17 @@ export function useMerge() {
     setState(prev => ({ ...prev, zipFiles }))
   }, [])
 
-  const reset = useCallback(() => {
-    setState({
-      folderPath: '',
-      zipFiles: [],
-      deleteOriginals: true,
-      outputPath: '',
-      outputFileName: 'merged.zip',
-      progress: null,
-      status: 'idle',
-      result: null,
-      error: null,
-    })
-  }, [])
+  const reset = useCallback(() => setState(INITIAL_STATE), [])
 
-  return { state, setFolderPath, setDeleteOriginals, setOutputPath, setOutputFileName, reorderZips, removeZip, merge, reset }
+  return {
+    state,
+    setSourceFolder,
+    setDeleteOriginals,
+    setOutputFolder,
+    setOutputFileName,
+    reorderZips,
+    removeZip,
+    merge,
+    reset,
+  }
 }

@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/index'
 import type { MergeProgress } from '../types/index'
 
 interface ProgressBarProps {
@@ -6,7 +7,15 @@ interface ProgressBarProps {
 }
 
 export function ProgressBar({ progress, total }: ProgressBarProps) {
-  const percent = progress ? Math.round((progress.current / progress.total) * 100) : 0
+  const { lang, t } = useI18n()
+
+  // 파일 단위 진행률이 ZIP 단위보다 훨씬 부드럽다.
+  // totalFiles는 스캔 시점의 추정치라 100%를 넘지 않도록 자른다.
+  const percent = progress && progress.totalFiles > 0
+    ? Math.min(100, Math.round((progress.filesWritten / progress.totalFiles) * 100))
+    : 0
+
+  const locale = lang === 'ko' ? 'ko-KR' : 'en-US'
 
   return (
     <div style={{
@@ -14,15 +23,27 @@ export function ProgressBar({ progress, total }: ProgressBarProps) {
       border: '1px solid var(--border)',
       borderRadius: '8px',
       padding: '16px',
+      flexShrink: 0,
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-          {progress
-            ? `처리 중: ${progress.currentFile}`
-            : '병합 준비 중...'}
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, gap: 12 }}>
+        <span style={{
+          fontSize: 13,
+          color: 'var(--text-muted)',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}>
+          {progress ? t.processing(progress.currentFile) : t.preparingMerge}
         </span>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>
-          {progress ? `${progress.current} / ${progress.total}` : `0 / ${total}`}
+        <span style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>
+          {progress
+            ? t.progressCounts(
+                progress.currentZip,
+                progress.totalZips,
+                progress.filesWritten.toLocaleString(locale),
+                progress.totalFiles.toLocaleString(locale)
+              )
+            : t.progressIdle(total)}
         </span>
       </div>
 

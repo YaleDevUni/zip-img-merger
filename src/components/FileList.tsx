@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useI18n } from '../i18n/index'
 import type { ZipFileInfo } from '../types/index'
 
 interface FileListProps {
@@ -9,6 +10,7 @@ interface FileListProps {
 }
 
 export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListProps) {
+  const { t } = useI18n()
   const dragIndex = useRef<number | null>(null)
   const [dropTarget, setDropTarget] = useState<number | null>(null)
 
@@ -66,10 +68,10 @@ export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListP
         alignItems: 'center',
       }}>
         <span style={{ fontWeight: 600 }}>
-          발견된 ZIP 파일 ({zipFiles.length}개)
+          {t.foundZips(zipFiles.length)}
         </span>
         <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-          총 {totalFiles}개 파일 · 드래그로 순서 변경 가능
+          {t.totalFilesHint(totalFiles)}
         </span>
       </div>
 
@@ -143,7 +145,7 @@ export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListP
               </span>
 
               <span style={{ color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
-                {zip.fileCount}개
+                {t.fileCount(zip.fileCount)}
               </span>
 
               <span style={{ color: 'var(--text-dim)', fontSize: 12, whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
@@ -152,7 +154,7 @@ export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListP
 
               <button
                 onClick={e => { e.stopPropagation(); onRemove(zip.path) }}
-                title="목록에서 제거"
+                title={t.removeFromList}
                 style={{
                   background: 'transparent',
                   color: 'var(--text-dim)',

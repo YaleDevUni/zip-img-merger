@@ -1,10 +1,27 @@
 # ZIP Image Merger
 
-A desktop app that merges multiple ZIP files (containing images) into a single ZIP, sorted by the number in each filename.
+Merges multiple ZIP files (containing images) into a single ZIP, sorted by the number in each filename.
+Available as a **web app** (no install) and a **macOS desktop app**.
 
 **한국어 설명은 아래에 있습니다.**
 
 ---
+
+## ▶ Use it in your browser
+
+### **[zip-img-merger →](https://yaledevuni.github.io/zip-img-merger/)**
+
+Nothing is uploaded anywhere. Your files are read and written directly on your own disk through the
+[File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API); there is no
+server and no network traffic. The page is a static bundle.
+
+> [!IMPORTANT]
+> Requires a **Chromium-based browser** — Chrome, Edge, or Opera.
+> Safari and Firefox do not implement the directory picker this app needs, and will show a notice
+> instead of the app. On those browsers, use the [desktop app](#download--install-macos).
+
+The interface is available in **English and Korean**, auto-selected from your browser language and
+switchable at the top right.
 
 ## Features
 
@@ -13,24 +30,77 @@ A desktop app that merges multiple ZIP files (containing images) into a single Z
   - Falls back to any number found in the filename
   - Falls back to file modification date if no numbers exist
 - **Sequential renumbering** — files across all ZIPs are renumbered `00001`, `00002`, … with no gaps
-- **Internal order preserved** — files inside each ZIP keep their original order
+- **Page order preserved** — files inside each ZIP are sorted by filename using a natural (numeric-aware) sort, so `2.jpg` comes before `10.jpg`
+- **Streaming output** — the merged ZIP is written to disk one entry at a time, so peak memory stays around the size of a single source ZIP rather than the whole merge
+- **Unreadable ZIPs are reported**, never silently dropped
+- **Overwrite protection** — merging refuses to run if the output file would overwrite one of the source ZIPs
 - **Thumbnail preview** of the first image in each ZIP (adjustable size: 50 / 80 / 120 / 200 px)
 - **Drag to reorder** ZIP files before merging
 - **Remove individual ZIPs** from the list without deleting them from disk
 - **Configurable options**
   - Output folder path (drag & drop supported)
   - Output filename (auto-derived from first ZIP, fully editable)
-  - Delete original ZIPs after merging (checked by default)
+  - Delete original ZIPs after merging (checked by default) — originals are deleted only after the output is fully written
+
+## Download & Install (macOS)
+
+Grab the latest `.dmg` from the [Releases page](https://github.com/YaleDevUni/zip-img-merger/releases),
+open it, and drag **ZIP Image Merger** into your Applications folder.
+
+Requires **Apple Silicon** (M1 or later). The release build is arm64-only.
+
+### First launch: the security warning is expected
+
+This app is **not notarized by Apple** — notarization requires a paid Apple Developer Program
+membership ($99/year), which this project does not have. So on first launch macOS shows:
+
+> **"Apple could not verify "ZIP Image Merger" is free of malware that may harm your Mac
+> or compromise your privacy."**
+
+> [!WARNING]
+> The default button in this dialog is **Move to Trash**, which **deletes the app**.
+> Click **Done** instead.
+
+To allow the app, pick either method:
+
+**Option 1 — System Settings** (no Terminal needed)
+
+1. Try to open the app once and click **Done** on the warning
+2. Open **System Settings → Privacy & Security**
+3. Scroll to the **Security** section — you'll see *"ZIP Image Merger" was blocked…*
+4. Click **Open Anyway**, then confirm with Touch ID or your password
+
+**Option 2 — Terminal** (one command, no dialogs afterwards)
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/ZIP Image Merger.app"
+```
+
+> **Note:** On macOS 15 and later, the old **right-click → Open** trick no longer bypasses this
+> warning. Use one of the two methods above.
+
+If you'd rather not trust a pre-built binary, [build it yourself](#build-macos-app) — a local build
+is ad-hoc signed automatically and launches with no warning at all.
 
 ## Tech Stack
 
 | | |
 |---|---|
-| Runtime | [Electron](https://www.electronjs.org/) v31 |
-| UI | React 18 + TypeScript |
-| ZIP processing | [JSZip](https://stuk.github.io/jszip/) |
-| Build | Vite + vite-plugin-electron |
-| Packaging | electron-builder |
+| UI (shared) | React 18 + TypeScript |
+| Desktop runtime | [Electron](https://www.electronjs.org/) v31 |
+| Web runtime | [File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API) |
+| ZIP — desktop | [JSZip](https://stuk.github.io/jszip/) (read) + [yazl](https://github.com/thejoshwolfe/yazl) (streaming write) |
+| ZIP — web | [zip.js](https://gildas-lormeau.github.io/zip.js/) (streaming read + write) |
+| Build | Vite (+ vite-plugin-electron for desktop) |
+| Tests | Vitest |
+| Packaging | electron-builder / GitHub Pages |
+
+The React UI is shared by both targets. Everything platform-specific sits behind one interface
+(`PlatformAPI` in [src/platform/types.ts](src/platform/types.ts)), with an
+[Electron adapter](src/platform/electron.ts) and a [web adapter](src/platform/web.ts);
+[src/platform/index.ts](src/platform/index.ts) picks one at runtime by checking whether the
+preload script injected `electronAPI`. Sorting and filename rules live in
+[src/lib/sort.ts](src/lib/sort.ts) so both adapters behave identically.
 
 ## Getting Started
 
@@ -42,10 +112,26 @@ A desktop app that merges multiple ZIP files (containing images) into a single Z
 ### Install & Run (Development)
 
 ```bash
-git clone https://github.com/yeilpark/zip-img-merger.git
+git clone https://github.com/YaleDevUni/zip-img-merger.git
 cd zip-img-merger
 npm install
-npm run dev
+npm run dev       # desktop (Electron)
+npm run dev:web   # browser only
+```
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Electron app with hot reload |
+| `npm run dev:web` | Web version on a local dev server |
+| `npm run build:web` | Static bundle into `dist-web/` |
+| `npm run dist` | Packaged, ad-hoc signed macOS `.dmg` |
+| `npm test` | Vitest suite |
+| `npm run typecheck` | `tsc --noEmit` across app, adapters, and tests |
+
+### Tests
+
+```bash
+npm test
 ```
 
 ### Build macOS App
@@ -55,9 +141,31 @@ npm run dist
 # Output: release/ZIP Image Merger-1.0.0-arm64.dmg
 ```
 
-> **Note:** The app is not code-signed. On first launch macOS may show a security warning.
-> Go to **System Settings → Privacy & Security** and click **Open Anyway**,
-> or run: `xattr -cr "/Applications/ZIP Image Merger.app"`
+#### Code signing
+
+The build **ad-hoc signs** the app ([scripts/afterPack.cjs](scripts/afterPack.cjs)). This is required, not optional:
+electron-builder skips macOS signing when it finds no valid *Developer ID Application* certificate,
+and an app with no valid signature is blocked on macOS 15+/26 with
+*"Apple could not verify … is free of malware"* — whose default button is **Move to Trash**,
+so the app gets deleted.
+
+An ad-hoc signature has no certificate and never expires, but it also carries no identity, so it
+cannot satisfy Gatekeeper's notarization policy. Practically:
+
+- **Built locally** → no quarantine flag, launches with no warning
+- **Downloaded from Releases** → macOS attaches a quarantine flag, and the user has to allow it once
+  (see [Download & Install](#download--install-macos))
+
+To remove that friction entirely, the app has to be notarized:
+
+1. Join the Apple Developer Program and issue a *Developer ID Application* certificate
+2. Set `mac.identity` in `package.json` to that certificate name (replacing `null`) —
+   the afterPack hook detects this and skips ad-hoc signing so it can't clobber the real signature
+3. Notarize with `notarytool`, then staple the ticket to the DMG
+
+The entitlements in [build/entitlements.mac.plist](build/entitlements.mac.plist) (JIT, unsigned executable
+memory, library validation) are what Electron needs under the Hardened Runtime, and are already the
+correct base for notarization.
 
 ## How It Works
 
@@ -73,7 +181,23 @@ npm run dist
 
 # ZIP Image Merger (한국어)
 
-여러 ZIP 파일(이미지 포함)을 파일명의 숫자 순서대로 하나의 ZIP으로 병합하는 데스크탑 앱입니다.
+여러 ZIP 파일(이미지 포함)을 파일명의 숫자 순서대로 하나의 ZIP으로 병합합니다.
+**웹 앱**(설치 불필요)과 **macOS 데스크탑 앱** 두 가지로 제공됩니다.
+
+## ▶ 브라우저에서 바로 사용
+
+### **[zip-img-merger 열기 →](https://yaledevuni.github.io/zip-img-merger/)**
+
+파일은 어디에도 업로드되지 않습니다.
+[File System Access API](https://developer.mozilla.org/ko/docs/Web/API/File_System_API)로 내 디스크에서 직접 읽고 쓰며,
+서버도 네트워크 전송도 없습니다. 페이지 자체가 정적 번들입니다.
+
+> [!IMPORTANT]
+> **Chromium 기반 브라우저**(Chrome, Edge, Opera)가 필요합니다.
+> Safari와 Firefox는 이 앱이 쓰는 폴더 선택 API를 지원하지 않아, 앱 대신 안내 화면이 표시됩니다.
+> 해당 브라우저에서는 [데스크탑 앱](#다운로드-및-설치-macos)을 사용하세요.
+
+인터페이스는 **한국어와 영어**를 지원하며, 브라우저 언어에 따라 자동 선택되고 우측 상단에서 바꿀 수 있습니다.
 
 ## 기능
 
@@ -82,24 +206,76 @@ npm run dist
   - 끝 숫자 없으면 파일명 안의 숫자로 정렬
   - 숫자가 전혀 없으면 수정일 순 정렬
 - **연속 번호 부여** — 모든 ZIP의 파일을 `00001`, `00002`, … 순으로 번호 재부여 (빈 번호 없음)
-- **내부 순서 유지** — 각 ZIP 내 파일의 원래 순서 보존
+- **페이지 순서 유지** — 각 ZIP 내부 파일을 숫자를 인식하는 자연 정렬로 배열 (`2.jpg`가 `10.jpg`보다 앞)
+- **스트리밍 출력** — 결과 ZIP을 한 항목씩 디스크에 기록해, 최대 메모리 사용량이 전체 병합 크기가 아니라 소스 ZIP 하나 수준으로 유지됨
+- **읽을 수 없는 ZIP 표시** — 조용히 건너뛰지 않고 목록으로 알림
+- **덮어쓰기 방지** — 아웃풋 파일이 원본 ZIP과 겹치면 병합을 거부
 - **썸네일 미리보기** — 각 ZIP의 첫 번째 이미지 표시 (50 / 80 / 120 / 200 px 조절 가능)
 - **드래그로 순서 변경** — 병합 전 ZIP 순서를 직접 조정
 - **개별 제거** — 목록에서 특정 ZIP을 제외 (실제 파일 삭제 아님)
 - **옵션 설정**
   - 아웃풋 폴더 경로 (드래그&드롭 지원)
   - 아웃풋 파일명 (첫 번째 ZIP 이름 기반 자동 설정, 직접 수정 가능)
-  - 병합 후 원본 ZIP 삭제 여부 (기본 체크)
+  - 병합 후 원본 ZIP 삭제 여부 (기본 체크) — 결과물이 완전히 기록된 뒤에만 삭제
+
+## 다운로드 및 설치 (macOS)
+
+[Releases 페이지](https://github.com/YaleDevUni/zip-img-merger/releases)에서 최신 `.dmg`를 받아 열고,
+**ZIP Image Merger**를 응용 프로그램 폴더로 드래그하세요.
+
+**Apple Silicon(M1 이상)** 전용입니다. 배포 빌드는 arm64만 지원합니다.
+
+### 첫 실행 시 나오는 보안 경고는 정상입니다
+
+이 앱은 **Apple 공증(notarization)을 받지 않았습니다.** 공증에는 연 $99의 Apple Developer Program
+멤버십이 필요한데, 이 프로젝트는 가입돼 있지 않습니다. 그래서 처음 실행하면 이런 창이 뜹니다:
+
+> **"Apple이 'ZIP Image Merger'에 Mac에 손상을 입히거나 개인정보를 침해할 수 있는
+> 악성 코드가 없음을 확인할 수 없습니다."**
+
+> [!WARNING]
+> 이 창의 기본 버튼은 **휴지통으로 이동**이며, 누르면 **앱이 삭제됩니다.**
+> 대신 **완료**를 누르세요.
+
+실행을 허용하는 방법은 두 가지입니다.
+
+**방법 1 — 시스템 설정** (터미널 불필요)
+
+1. 앱을 한 번 실행해 보고, 경고창에서 **완료** 클릭
+2. **시스템 설정 → 개인정보 보호 및 보안** 열기
+3. **보안** 항목까지 스크롤하면 *"ZIP Image Merger"이(가) 차단되었습니다…* 문구가 보입니다
+4. **확인 없이 열기** 클릭 후 Touch ID 또는 암호로 확인
+
+**방법 2 — 터미널** (명령 한 줄이면 이후 경고 없음)
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/ZIP Image Merger.app"
+```
+
+> **참고:** macOS 15부터는 기존의 **우클릭 → 열기** 우회가 더 이상 통하지 않습니다.
+> 위 두 가지 방법 중 하나를 사용하세요.
+
+미리 빌드된 바이너리를 쓰기 꺼려진다면 [직접 빌드](#macos-앱-빌드)하셔도 됩니다.
+로컬 빌드는 ad-hoc 서명이 자동 적용되어 경고 없이 바로 실행됩니다.
 
 ## 기술 스택
 
 | | |
 |---|---|
-| 런타임 | [Electron](https://www.electronjs.org/) v31 |
-| UI | React 18 + TypeScript |
-| ZIP 처리 | [JSZip](https://stuk.github.io/jszip/) |
-| 빌드 | Vite + vite-plugin-electron |
-| 패키징 | electron-builder |
+| UI (공통) | React 18 + TypeScript |
+| 데스크탑 런타임 | [Electron](https://www.electronjs.org/) v31 |
+| 웹 런타임 | [File System Access API](https://developer.mozilla.org/ko/docs/Web/API/File_System_API) |
+| ZIP — 데스크탑 | [JSZip](https://stuk.github.io/jszip/) (읽기) + [yazl](https://github.com/thejoshwolfe/yazl) (스트리밍 쓰기) |
+| ZIP — 웹 | [zip.js](https://gildas-lormeau.github.io/zip.js/) (스트리밍 읽기·쓰기) |
+| 빌드 | Vite (데스크탑은 vite-plugin-electron 추가) |
+| 테스트 | Vitest |
+| 패키징 | electron-builder / GitHub Pages |
+
+React UI는 두 타깃이 공유합니다. 플랫폼에 의존하는 부분은 전부
+[src/platform/types.ts](src/platform/types.ts)의 `PlatformAPI` 인터페이스 뒤에 있고,
+[Electron 어댑터](src/platform/electron.ts)와 [웹 어댑터](src/platform/web.ts)가 각각 구현합니다.
+[src/platform/index.ts](src/platform/index.ts)가 preload의 `electronAPI` 주입 여부를 보고 런타임에 하나를 고릅니다.
+정렬과 파일명 규칙은 [src/lib/sort.ts](src/lib/sort.ts)에 모아, 두 어댑터가 동일하게 동작하도록 했습니다.
 
 ## 시작하기
 
@@ -111,13 +287,31 @@ npm run dist
 ### 설치 및 실행 (개발 모드)
 
 ```bash
-git clone https://github.com/yeilpark/zip-img-merger.git
+git clone https://github.com/YaleDevUni/zip-img-merger.git
 cd zip-img-merger
 npm install
-npm run dev
+npm run dev       # 데스크탑 (Electron)
+npm run dev:web   # 브라우저 버전
 ```
 
+| 스크립트 | 설명 |
+|---|---|
+| `npm run dev` | Electron 앱 (핫 리로드) |
+| `npm run dev:web` | 웹 버전 로컬 개발 서버 |
+| `npm run build:web` | `dist-web/`에 정적 번들 생성 |
+| `npm run dist` | ad-hoc 서명된 macOS `.dmg` 패키징 |
+| `npm test` | Vitest 테스트 |
+| `npm run typecheck` | 앱·어댑터·테스트 전체 타입 검사 |
+
 > **참고:** `ELECTRON_RUN_AS_NODE` 환경변수가 설정된 경우 `npm run dev`가 자동으로 해제합니다.
+
+### 테스트
+
+```bash
+npm test
+```
+
+정렬 폴백 3단계, 아웃풋 파일명 유도, 병합 결과(연번·순서·원본 삭제·충돌 거부)를 검증합니다.
 
 ### macOS 앱 빌드
 
@@ -126,9 +320,29 @@ npm run dist
 # 결과물: release/ZIP Image Merger-1.0.0-arm64.dmg
 ```
 
-> **코드 서명 없음 주의:** 처음 실행 시 macOS 보안 경고가 뜰 수 있습니다.
-> **시스템 설정 → 개인정보 보호 및 보안**에서 **그래도 열기** 클릭,
-> 또는 터미널에서 `xattr -cr "/Applications/ZIP Image Merger.app"` 실행
+#### 코드 서명
+
+빌드 시 앱에 **ad-hoc 서명**이 자동 적용됩니다([scripts/afterPack.cjs](scripts/afterPack.cjs)). 선택 사항이 아니라 필수입니다 —
+electron-builder는 유효한 *Developer ID Application* 인증서가 없으면 macOS 서명을 통째로 건너뛰는데,
+서명이 없는 앱은 macOS 15+/26에서 **"Apple이 악성코드 포함 여부를 확인할 수 없습니다"**로 차단되고
+기본 버튼이 **휴지통으로 이동**이라 앱이 그대로 삭제됩니다.
+
+ad-hoc 서명은 인증서를 쓰지 않아 만료가 없지만, 신원 정보도 없어서 Gatekeeper의 공증 정책은 통과하지 못합니다.
+실제로는 이렇게 갈립니다:
+
+- **직접 빌드** → quarantine 속성이 없어 경고 없이 바로 실행
+- **Releases에서 다운로드** → macOS가 quarantine 속성을 붙이므로 사용자가 한 번 허용해야 함
+  ([다운로드 및 설치](#다운로드-및-설치-macos) 참고)
+
+이 마찰을 완전히 없애려면 공증이 필요합니다:
+
+1. Apple Developer Program 가입 후 *Developer ID Application* 인증서 발급
+2. `package.json`의 `mac.identity`를 `null` 대신 해당 인증서 이름으로 변경 —
+   afterPack 훅이 이를 감지해 ad-hoc 서명을 건너뛰므로 진짜 서명을 덮어쓰지 않습니다
+3. `notarytool`로 공증(notarization) 후 DMG에 스테이플링
+
+[build/entitlements.mac.plist](build/entitlements.mac.plist)의 entitlements(JIT, unsigned executable memory,
+library validation)는 Hardened Runtime에서 Electron이 요구하는 항목이며, 공증에도 그대로 쓸 수 있습니다.
 
 ## 동작 방식
 
