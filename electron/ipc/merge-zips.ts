@@ -68,9 +68,16 @@ function failure(errorCode: MergeErrorCode, detail?: string, raw?: string): Merg
   }
 }
 
+/**
+ * 원본을 치우는 방법. 실제 앱은 `shell.trashItem`(휴지통)을 넘긴다.
+ * 이 모듈이 electron을 직접 import하면 Node 테스트에서 돌지 않으므로 주입받는다.
+ */
+export type DisposeFile = (filePath: string) => Promise<void>
+
 export async function mergeZips(
   event: IpcMainInvokeEvent | ProgressSink,
-  options: MergeOptions
+  options: MergeOptions,
+  disposeFile: DisposeFile
 ): Promise<MergeResult> {
   const { zipFiles, deleteOriginals, outputPath, outputFileName } = options
 
@@ -190,7 +197,7 @@ export async function mergeZips(
   if (deleteOriginals) {
     for (const info of zipFiles) {
       try {
-        await fs.promises.unlink(info.path)
+        await disposeFile(info.path)
       } catch {
         deleteFailed.push(info.name)
       }

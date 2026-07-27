@@ -41,7 +41,7 @@ switchable at the top right.
 - **Configurable options**
   - Output folder path (drag & drop supported)
   - Output filename (auto-derived from first ZIP, fully editable)
-  - Delete original ZIPs after merging — **off by default**, and turning it on requires confirming a warning dialog, since the originals are erased rather than moved to the Trash. They are deleted only after the merged file is fully written
+  - Clear out the original ZIPs after merging — **off by default**, and turning it on requires confirming a warning dialog. The desktop app moves them to the **Trash** (`shell.trashItem`), so a bad merge is recoverable. The web version can only delete them permanently — browsers have no Trash API — and the dialog says so explicitly. Either way, originals are only touched after the merged file is fully written
 
 ## Download & Install (macOS)
 
@@ -102,6 +102,17 @@ The React UI is shared by both targets. Everything platform-specific sits behind
 [src/platform/index.ts](src/platform/index.ts) picks one at runtime by checking whether the
 preload script injected `electronAPI`. Sorting and filename rules live in
 [src/lib/sort.ts](src/lib/sort.ts) so both adapters behave identically.
+
+Where the two genuinely differ, the interface exposes a capability flag rather than letting the
+UI test for a platform by name:
+
+| Flag | Desktop | Web | Why |
+|---|---|---|---|
+| `supportsPathInput` | ✅ | ❌ | Browsers never expose real filesystem paths |
+| `deletesToTrash` | ✅ | ❌ | `shell.trashItem` has no File System Access API equivalent |
+
+The UI reads those flags to decide what to render and which warning to show, so adding a third
+target would not require touching the components.
 
 ## Getting Started
 
@@ -218,7 +229,7 @@ correct base for notarization.
 - **옵션 설정**
   - 아웃풋 폴더 경로 (드래그&드롭 지원)
   - 아웃풋 파일명 (첫 번째 ZIP 이름 기반 자동 설정, 직접 수정 가능)
-  - 병합 후 원본 ZIP 삭제 — **기본 해제**이며, 켜려면 경고 창에서 확인해야 함 (휴지통이 아니라 완전 삭제이기 때문). 결과물이 완전히 기록된 뒤에만 삭제
+  - 병합 후 원본 ZIP 정리 — **기본 해제**이며, 켜려면 경고 창에서 확인해야 함. 데스크탑 앱은 **휴지통으로 이동**(`shell.trashItem`)하므로 잘못돼도 되돌릴 수 있음. 웹 버전은 브라우저에 휴지통 API가 없어 영구 삭제만 가능하며, 경고 창이 이를 명시함. 어느 쪽이든 결과물이 완전히 기록된 뒤에만 원본을 건드림
 
 ## 다운로드 및 설치 (macOS)
 
@@ -278,6 +289,15 @@ React UI는 두 타깃이 공유합니다. 플랫폼에 의존하는 부분은 �
 [Electron 어댑터](src/platform/electron.ts)와 [웹 어댑터](src/platform/web.ts)가 각각 구현합니다.
 [src/platform/index.ts](src/platform/index.ts)가 preload의 `electronAPI` 주입 여부를 보고 런타임에 하나를 고릅니다.
 정렬과 파일명 규칙은 [src/lib/sort.ts](src/lib/sort.ts)에 모아, 두 어댑터가 동일하게 동작하도록 했습니다.
+
+실제로 동작이 갈리는 지점은 UI가 플랫폼 이름을 검사하는 대신 능력 플래그로 판단합니다:
+
+| 플래그 | 데스크탑 | 웹 | 이유 |
+|---|---|---|---|
+| `supportsPathInput` | ✅ | ❌ | 브라우저는 실제 파일 경로를 절대 노출하지 않음 |
+| `deletesToTrash` | ✅ | ❌ | `shell.trashItem`에 대응하는 File System Access API가 없음 |
+
+UI는 이 플래그만 보고 무엇을 그릴지, 어떤 경고를 띄울지 정하므로, 세 번째 타깃이 생겨도 컴포넌트를 고칠 필요가 없습니다.
 
 ## 시작하기
 

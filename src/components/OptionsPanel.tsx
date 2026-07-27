@@ -28,6 +28,12 @@ export function OptionsPanel({
   const [isDraggingOutput, setIsDraggingOutput] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
+  // 휴지통으로 가는지 영구 삭제인지에 따라 문구와 경고 수위가 다르다
+  const toTrash = platform.deletesToTrash
+  const disposeLabel = toTrash ? t.deleteOriginalsTrash : t.deleteOriginals
+  const warnTitle = toTrash ? t.deleteWarnTitleTrash : t.deleteWarnTitle
+  const warnBody = toTrash ? t.deleteWarnBodyTrash(zipCount) : t.deleteWarnBody(zipCount)
+
   // 켤 때만 확인을 받는다. 끄는 것은 안전한 방향이라 그냥 반영한다.
   function handleDeleteToggle(checked: boolean) {
     if (checked) setConfirmingDelete(true)
@@ -137,18 +143,21 @@ export function OptionsPanel({
           style={{
             width: 14,
             height: 14,
-            accentColor: deleteOriginals ? 'var(--error)' : 'var(--accent)',
+            accentColor: deleteOriginals
+              ? (toTrash ? 'var(--warning)' : 'var(--error)')
+              : 'var(--accent)',
             cursor: 'inherit',
           }}
         />
-        {t.deleteOriginals}
+        {disposeLabel}
       </label>
 
       {confirmingDelete && (
         <ConfirmDialog
-          title={t.deleteWarnTitle}
-          body={t.deleteWarnBody(zipCount)}
+          title={warnTitle}
+          body={warnBody}
           note={t.deleteWarnNote}
+          tone={toTrash ? 'caution' : 'danger'}
           confirmLabel={t.deleteWarnConfirm}
           cancelLabel={t.cancel}
           onConfirm={() => {

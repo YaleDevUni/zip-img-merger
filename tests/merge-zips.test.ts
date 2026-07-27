@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -44,6 +44,13 @@ async function readOutput(file: string) {
   return contents
 }
 
+/**
+ * 실제 앱은 shell.trashItem(휴지통)을 주입한다.
+ * 테스트는 electron을 띄울 수 없으므로 영구 삭제로 대신한다 —
+ * 검증 대상은 "언제, 무엇을 치우는가"이지 치우는 방법이 아니다.
+ */
+const unlinkFile = (filePath: string) => fs.promises.unlink(filePath)
+
 function collectingSink() {
   const events: MergeProgress[] = []
   const sink: ProgressSink = { send: (_channel, progress) => { events.push(progress) } }
@@ -81,7 +88,7 @@ describe('mergeZips', () => {
       deleteOriginals: false,
       outputPath: dir,
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
 
     expect(result.success).toBe(true)
     expect(result.totalFiles).toBe(5)
@@ -109,12 +116,56 @@ describe('mergeZips', () => {
       deleteOriginals: true,
       outputPath: dir,
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
 
     expect(result.success).toBe(true)
     expect(fs.existsSync(zips[0].path)).toBe(false)
     expect(fs.existsSync(zips[1].path)).toBe(false)
     expect(fs.existsSync(result.outputFile)).toBe(true)
+  })
+
+  it('원본을 직접 지우지 않고 주입받은 방법으로만 치운다', async () => {
+    const zips = [
+      await makeZip('v_1.zip', { '1.jpg': 'a' }),
+      await makeZip('v_2.zip', { '1.jpg': 'b' }),
+    ]
+    // 실제 앱이 넘기는 shell.trashItem 자리 — 호출만 기록하고 지우지 않는다
+    const dispose = vi.fn(async (_filePath: string) => {})
+
+    const result = await mergeZips(collectingSink().sink, {
+      folderPath: dir,
+      zipFiles: zips,
+      deleteOriginals: true,
+      outputPath: dir,
+      outputFileName: 'out.zip',
+    }, dispose)
+
+    expect(result.success).toBe(true)
+    expect(dispose.mock.calls.map(c => c[0])).toEqual([zips[0].path, zips[1].path])
+    // 주입한 함수가 지우지 않았으니 원본이 그대로 있어야 한다 (unlink 직접 호출 없음)
+    expect(fs.existsSync(zips[0].path)).toBe(true)
+    expect(fs.existsSync(zips[1].path)).toBe(true)
+  })
+
+  it('치우기에 실패한 원본을 결과에 알린다', async () => {
+    const zips = [
+      await makeZip('v_1.zip', { '1.jpg': 'a' }),
+      await makeZip('v_2.zip', { '1.jpg': 'b' }),
+    ]
+    const dispose = vi.fn(async (filePath: string) => {
+      if (filePath === zips[1].path) throw new Error('locked')
+    })
+
+    const result = await mergeZips(collectingSink().sink, {
+      folderPath: dir,
+      zipFiles: zips,
+      deleteOriginals: true,
+      outputPath: dir,
+      outputFileName: 'out.zip',
+    }, dispose)
+
+    expect(result.success).toBe(true)
+    expect(result.deleteFailed).toEqual(['v_2.zip'])
   })
 
   it('아웃풋이 원본과 같으면 거부한다 (결과물이 삭제되는 것을 막는다)', async () => {
@@ -129,7 +180,7 @@ describe('mergeZips', () => {
       deleteOriginals: true,
       outputPath: dir,
       outputFileName: 'v_1.zip',
-    })
+    }, unlinkFile)
 
     expect(result.success).toBe(false)
     expect(result.errorCode).toBe('output-collision')
@@ -148,7 +199,7 @@ describe('mergeZips', () => {
       deleteOriginals: false,
       outputPath: path.join(dir, 'nope'),
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
 
     expect(result.success).toBe(false)
     expect(result.errorCode).toBe('output-not-found')
@@ -161,7 +212,7 @@ describe('mergeZips', () => {
       deleteOriginals: false,
       outputPath: dir,
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
     expect(result.success).toBe(false)
   })
 
@@ -178,7 +229,7 @@ describe('mergeZips', () => {
       deleteOriginals: false,
       outputPath: dir,
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
 
     expect(events.length).toBeGreaterThan(0)
     expect(events.every(e => e.totalZips === 2 && e.totalFiles === 3)).toBe(true)
@@ -199,7 +250,7 @@ describe('mergeZips', () => {
       deleteOriginals: false,
       outputPath: dir,
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
 
     expect(result.success).toBe(true)
     expect(await readOutput(result.outputFile)).toEqual({ '00001.jpg': 'a' })
@@ -224,7 +275,7 @@ describe('mergeZips', () => {
       deleteOriginals: false,
       outputPath: dir,
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
 
     expect(scan.files.map(f => f.fileCount)).toEqual([2, 1])
     expect(result.totalFiles).toBe(3)
@@ -249,7 +300,7 @@ describe('mergeZips', () => {
       deleteOriginals: false,
       outputPath: dir,
       outputFileName: 'out.zip',
-    })
+    }, unlinkFile)
 
     expect(await readOutput(result.outputFile)).toEqual({
       '00001.jpg': 'y',

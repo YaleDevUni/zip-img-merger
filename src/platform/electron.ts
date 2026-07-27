@@ -16,6 +16,7 @@ function refFromPath(path: string): FolderRef {
 export const electronPlatform: PlatformAPI = {
   kind: 'electron',
   supportsPathInput: true,
+  deletesToTrash: true,
   available: true,
 
   async pickFolder(): Promise<FolderRef | null> {

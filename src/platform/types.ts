@@ -26,6 +26,13 @@ export interface PlatformAPI {
   /** 절대경로를 직접 입력할 수 있는가 (브라우저는 불가) */
   readonly supportsPathInput: boolean
 
+  /**
+   * 원본을 휴지통으로 보내는가, 아니면 영구 삭제하는가.
+   * Electron은 shell.trashItem을 쓸 수 있지만 File System Access API에는
+   * 휴지통 개념이 없어 removeEntry가 곧 영구 삭제다. 경고 문구가 달라진다.
+   */
+  readonly deletesToTrash: boolean
+
   /** 이 환경에서 앱을 쓸 수 있는가. false면 `unavailableReason`을 표시한다 */
   readonly available: boolean
   readonly unavailableReason?: 'no-file-system-access'

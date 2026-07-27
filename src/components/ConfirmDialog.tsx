@@ -4,6 +4,8 @@ interface ConfirmDialogProps {
   title: string
   body: ReactNode
   note?: string
+  /** 되돌릴 수 없는 동작이면 'danger', 되돌릴 수 있으면 'caution' */
+  tone?: 'danger' | 'caution'
   confirmLabel: string
   cancelLabel: string
   onConfirm: () => void
@@ -14,11 +16,13 @@ export function ConfirmDialog({
   title,
   body,
   note,
+  tone = 'danger',
   confirmLabel,
   cancelLabel,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const accent = tone === 'danger' ? 'var(--error)' : 'var(--warning)'
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -65,8 +69,10 @@ export function ConfirmDialog({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 18, lineHeight: 1 }} aria-hidden="true">⚠️</span>
-          <strong style={{ color: 'var(--warning)', fontSize: 15 }}>{title}</strong>
+          <span style={{ fontSize: 18, lineHeight: 1 }} aria-hidden="true">
+            {tone === 'danger' ? '⚠️' : '🗑️'}
+          </span>
+          <strong style={{ color: accent, fontSize: 15 }}>{title}</strong>
         </div>
 
         <p style={{ color: 'var(--text)', fontSize: 13, lineHeight: 1.7, margin: 0 }}>
@@ -97,7 +103,7 @@ export function ConfirmDialog({
           <button
             onClick={onConfirm}
             style={{
-              background: 'var(--error)',
+              background: accent,
               color: '#fff',
               border: 'none',
               padding: '8px 16px',

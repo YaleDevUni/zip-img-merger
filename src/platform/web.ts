@@ -321,6 +321,8 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
 export const webPlatform: PlatformAPI = {
   kind: 'web',
   supportsPathInput: false,
+  // File System Access API에는 휴지통이 없다 — removeEntry는 영구 삭제다
+  deletesToTrash: false,
   available: typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function',
   unavailableReason: 'no-file-system-access',
 

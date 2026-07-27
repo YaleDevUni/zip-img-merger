@@ -37,12 +37,20 @@ const ko = {
   outputPathPlaceholder: '아웃풋 경로 (폴더 드래그 가능)',
   outputFolderPlaceholder: '아웃풋 폴더',
   outputFileNamePlaceholder: '파일명.zip',
+  // 휴지통으로 보낼 수 있는 환경(Electron)
+  deleteOriginalsTrash: '병합 후 원본 ZIP 휴지통으로 이동',
+  deleteWarnTitleTrash: '원본 ZIP을 휴지통으로 보냅니다',
+  deleteWarnBodyTrash: (count: number) =>
+    `병합이 끝나면 원본 ZIP ${count}개가 휴지통으로 이동합니다. 잘못됐다면 휴지통에서 되돌릴 수 있습니다.`,
+
+  // 휴지통이 없는 환경(브라우저)
   deleteOriginals: '병합 후 원본 ZIP 삭제',
-  deleteWarnTitle: '원본 ZIP을 삭제합니다',
+  deleteWarnTitle: '원본 ZIP을 영구 삭제합니다',
   deleteWarnBody: (count: number) =>
-    `병합이 끝나면 원본 ZIP ${count}개가 디스크에서 지워집니다. 휴지통으로 가지 않으며 되돌릴 수 없습니다.`,
-  deleteWarnNote: '병합 결과물이 완전히 저장된 뒤에만 삭제합니다.',
-  deleteWarnConfirm: '삭제 켜기',
+    `병합이 끝나면 원본 ZIP ${count}개가 디스크에서 지워집니다. 브라우저는 휴지통으로 보낼 수 없어 되돌릴 수 없습니다.`,
+
+  deleteWarnNote: '병합 결과물이 완전히 저장된 뒤에만 정리합니다.',
+  deleteWarnConfirm: '켜기',
   cancel: '취소',
 
   mergeButton: (count: number) => `ZIP ${count}개 병합하기`,
@@ -105,12 +113,20 @@ const en: Messages = {
   outputPathPlaceholder: 'Output path (drop a folder here)',
   outputFolderPlaceholder: 'Output folder',
   outputFileNamePlaceholder: 'filename.zip',
+  // 휴지통으로 보낼 수 있는 환경(Electron)
+  deleteOriginalsTrash: 'Move original ZIPs to the Trash after merging',
+  deleteWarnTitleTrash: 'This moves your original ZIPs to the Trash',
+  deleteWarnBodyTrash: (count: number) =>
+    `Once the merge finishes, ${count} original ZIP file${count === 1 ? '' : 's'} will be moved to the Trash. You can restore them from there if something looks wrong.`,
+
+  // 휴지통이 없는 환경(브라우저)
   deleteOriginals: 'Delete original ZIPs after merging',
-  deleteWarnTitle: 'This deletes your original ZIPs',
+  deleteWarnTitle: 'This permanently deletes your original ZIPs',
   deleteWarnBody: (count: number) =>
-    `Once the merge finishes, ${count} original ZIP file${count === 1 ? '' : 's'} will be erased from disk. They do not go to the Trash and cannot be recovered.`,
-  deleteWarnNote: 'Originals are only deleted after the merged file is fully written.',
-  deleteWarnConfirm: 'Turn on deleting',
+    `Once the merge finishes, ${count} original ZIP file${count === 1 ? '' : 's'} will be erased from disk. Browsers cannot move files to the Trash, so this cannot be undone.`,
+
+  deleteWarnNote: 'Originals are only removed after the merged file is fully written.',
+  deleteWarnConfirm: 'Turn it on',
   cancel: 'Cancel',
 
   mergeButton: (count: number) => `Merge ${count} ZIP file${count === 1 ? '' : 's'}`,
