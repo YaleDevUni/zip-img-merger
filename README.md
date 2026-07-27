@@ -31,7 +31,7 @@ switchable at the top right.
   - Falls back to file modification date if no numbers exist
 - **Sequential renumbering** — files across all ZIPs are renumbered `00001`, `00002`, … with no gaps
 - **Page order preserved** — files inside each ZIP are sorted by filename using a natural (numeric-aware) sort, so `2.jpg` comes before `10.jpg`
-- **OS metadata ignored** — AppleDouble resource forks (`._page.jpg`), `__MACOSX/`, `.DS_Store`, `Thumbs.db`, and `desktop.ini` are excluded from page counts, thumbnails, and the merge
+- **OS metadata ignored** — AppleDouble resource forks (`._page.jpg`, and `._archive.zip` at the folder level), `__MACOSX/`, `.DS_Store`, `Thumbs.db`, and `desktop.ini` are excluded from the ZIP list, page counts, thumbnails, and the merge
 - **Streaming output** — the merged ZIP is written to disk one entry at a time, so peak memory stays around the size of a single source ZIP rather than the whole merge
 - **Unreadable ZIPs are reported**, never silently dropped
 - **Overwrite protection** — merging refuses to run if the output file would overwrite one of the source ZIPs
@@ -41,7 +41,7 @@ switchable at the top right.
 - **Configurable options**
   - Output folder path (drag & drop supported)
   - Output filename (auto-derived from first ZIP, fully editable)
-  - Delete original ZIPs after merging (checked by default) — originals are deleted only after the output is fully written
+  - Delete original ZIPs after merging — **off by default**, and turning it on requires confirming a warning dialog, since the originals are erased rather than moved to the Trash. They are deleted only after the merged file is fully written
 
 ## Download & Install (macOS)
 
@@ -208,7 +208,7 @@ correct base for notarization.
   - 숫자가 전혀 없으면 수정일 순 정렬
 - **연속 번호 부여** — 모든 ZIP의 파일을 `00001`, `00002`, … 순으로 번호 재부여 (빈 번호 없음)
 - **페이지 순서 유지** — 각 ZIP 내부 파일을 숫자를 인식하는 자연 정렬로 배열 (`2.jpg`가 `10.jpg`보다 앞)
-- **OS 메타데이터 무시** — macOS 리소스 포크(`._페이지.jpg`), `__MACOSX/`, `.DS_Store`, `Thumbs.db`, `desktop.ini`는 페이지 수·썸네일·병합에서 모두 제외
+- **OS 메타데이터 무시** — macOS 리소스 포크(`._페이지.jpg`, 폴더 단위의 `._아카이브.zip`), `__MACOSX/`, `.DS_Store`, `Thumbs.db`, `desktop.ini`는 ZIP 목록·페이지 수·썸네일·병합에서 모두 제외
 - **스트리밍 출력** — 결과 ZIP을 한 항목씩 디스크에 기록해, 최대 메모리 사용량이 전체 병합 크기가 아니라 소스 ZIP 하나 수준으로 유지됨
 - **읽을 수 없는 ZIP 표시** — 조용히 건너뛰지 않고 목록으로 알림
 - **덮어쓰기 방지** — 아웃풋 파일이 원본 ZIP과 겹치면 병합을 거부
@@ -218,7 +218,7 @@ correct base for notarization.
 - **옵션 설정**
   - 아웃풋 폴더 경로 (드래그&드롭 지원)
   - 아웃풋 파일명 (첫 번째 ZIP 이름 기반 자동 설정, 직접 수정 가능)
-  - 병합 후 원본 ZIP 삭제 여부 (기본 체크) — 결과물이 완전히 기록된 뒤에만 삭제
+  - 병합 후 원본 ZIP 삭제 — **기본 해제**이며, 켜려면 경고 창에서 확인해야 함 (휴지통이 아니라 완전 삭제이기 때문). 결과물이 완전히 기록된 뒤에만 삭제
 
 ## 다운로드 및 설치 (macOS)
 

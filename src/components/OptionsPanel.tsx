@@ -1,9 +1,11 @@
 import { useState, type DragEvent } from 'react'
 import { useI18n } from '../i18n/index'
 import { platform, type FolderRef } from '../platform/index'
+import { ConfirmDialog } from './ConfirmDialog'
 
 interface OptionsPanelProps {
   deleteOriginals: boolean
+  zipCount: number
   output: FolderRef | null
   outputFileName: string
   onDeleteOriginalsChange: (value: boolean) => void
@@ -14,6 +16,7 @@ interface OptionsPanelProps {
 
 export function OptionsPanel({
   deleteOriginals,
+  zipCount,
   output,
   outputFileName,
   onDeleteOriginalsChange,
@@ -23,6 +26,13 @@ export function OptionsPanel({
 }: OptionsPanelProps) {
   const { t } = useI18n()
   const [isDraggingOutput, setIsDraggingOutput] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  // 켤 때만 확인을 받는다. 끄는 것은 안전한 방향이라 그냥 반영한다.
+  function handleDeleteToggle(checked: boolean) {
+    if (checked) setConfirmingDelete(true)
+    else onDeleteOriginalsChange(false)
+  }
 
   async function handleBrowseOutput() {
     const ref = await platform.pickFolder('readwrite')
@@ -114,16 +124,40 @@ export function OptionsPanel({
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.5 : 1,
         fontSize: 13,
+        // 켜져 있으면 되돌릴 수 없는 상태라는 걸 계속 보이게 한다
+        color: deleteOriginals ? 'var(--warning)' : 'inherit',
+        fontWeight: deleteOriginals ? 600 : 400,
+        alignSelf: 'flex-start',
       }}>
         <input
           type="checkbox"
           checked={deleteOriginals}
-          onChange={e => onDeleteOriginalsChange(e.target.checked)}
+          onChange={e => handleDeleteToggle(e.target.checked)}
           disabled={disabled}
-          style={{ width: 14, height: 14, accentColor: 'var(--accent)', cursor: 'inherit' }}
+          style={{
+            width: 14,
+            height: 14,
+            accentColor: deleteOriginals ? 'var(--error)' : 'var(--accent)',
+            cursor: 'inherit',
+          }}
         />
         {t.deleteOriginals}
       </label>
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          title={t.deleteWarnTitle}
+          body={t.deleteWarnBody(zipCount)}
+          note={t.deleteWarnNote}
+          confirmLabel={t.deleteWarnConfirm}
+          cancelLabel={t.cancel}
+          onConfirm={() => {
+            onDeleteOriginalsChange(true)
+            setConfirmingDelete(false)
+          }}
+          onCancel={() => setConfirmingDelete(false)}
+        />
+      )}
     </div>
   )
 }

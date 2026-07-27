@@ -269,6 +269,20 @@ describe('scanFolder', () => {
     expect(scan.skipped).toEqual(['broken_2.zip'])
   })
 
+  it('ZIP 파일 자체의 리소스 포크는 목록에도 skipped에도 넣지 않는다', async () => {
+    await makeZip('manga_1.zip', { '1.jpg': 'a' })
+    await makeZip('manga_2.zip', { '1.jpg': 'b' })
+    // macOS가 ZIP 옆에 만드는 AppleDouble — 확장자가 .zip이라 ZIP처럼 보인다
+    await fs.promises.writeFile(path.join(dir, '._manga_1.zip'), 'AppleDouble junk')
+    await fs.promises.writeFile(path.join(dir, '._manga_2.zip'), 'AppleDouble junk')
+    await fs.promises.writeFile(path.join(dir, '.DS_Store'), 'junk')
+
+    const scan = await scanFolder(dir)
+
+    expect(scan.files.map(f => f.name)).toEqual(['manga_1.zip', 'manga_2.zip'])
+    expect(scan.skipped).toEqual([])
+  })
+
   it('없는 폴더는 빈 결과를 돌려준다', async () => {
     const scan = await scanFolder(path.join(dir, 'nope'))
     expect(scan).toEqual({ files: [], skipped: [] })

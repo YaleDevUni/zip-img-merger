@@ -26,7 +26,8 @@ const INITIAL_STATE: MergeState = {
   output: null,
   zipFiles: [],
   skipped: [],
-  deleteOriginals: true,
+  // 되돌릴 수 없는 동작이라 기본은 꺼둔다. 켤 때 OptionsPanel이 확인을 받는다.
+  deleteOriginals: false,
   outputFileName: 'merged.zip',
   progress: null,
   status: 'idle',

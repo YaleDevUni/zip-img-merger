@@ -38,6 +38,12 @@ const ko = {
   outputFolderPlaceholder: '아웃풋 폴더',
   outputFileNamePlaceholder: '파일명.zip',
   deleteOriginals: '병합 후 원본 ZIP 삭제',
+  deleteWarnTitle: '원본 ZIP을 삭제합니다',
+  deleteWarnBody: (count: number) =>
+    `병합이 끝나면 원본 ZIP ${count}개가 디스크에서 지워집니다. 휴지통으로 가지 않으며 되돌릴 수 없습니다.`,
+  deleteWarnNote: '병합 결과물이 완전히 저장된 뒤에만 삭제합니다.',
+  deleteWarnConfirm: '삭제 켜기',
+  cancel: '취소',
 
   mergeButton: (count: number) => `ZIP ${count}개 병합하기`,
   merging: '병합 중...',
@@ -100,6 +106,12 @@ const en: Messages = {
   outputFolderPlaceholder: 'Output folder',
   outputFileNamePlaceholder: 'filename.zip',
   deleteOriginals: 'Delete original ZIPs after merging',
+  deleteWarnTitle: 'This deletes your original ZIPs',
+  deleteWarnBody: (count: number) =>
+    `Once the merge finishes, ${count} original ZIP file${count === 1 ? '' : 's'} will be erased from disk. They do not go to the Trash and cannot be recovered.`,
+  deleteWarnNote: 'Originals are only deleted after the merged file is fully written.',
+  deleteWarnConfirm: 'Turn on deleting',
+  cancel: 'Cancel',
 
   mergeButton: (count: number) => `Merge ${count} ZIP file${count === 1 ? '' : 's'}`,
   merging: 'Merging…',

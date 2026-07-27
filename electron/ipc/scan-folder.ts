@@ -39,7 +39,11 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
     return { files: [], skipped: [] }
   }
 
-  const zipNames = entries.filter(e => e.toLowerCase().endsWith('.zip')).sort()
+  // macOS는 ZIP 파일 자체에도 리소스 포크(`._원본.zip`)를 만든다.
+  // 확장자가 .zip이라 그냥 두면 "열 수 없는 ZIP"으로 잡힌다.
+  const zipNames = entries
+    .filter(e => e.toLowerCase().endsWith('.zip') && !isJunkEntry(e))
+    .sort()
   const sortable: SortableZip[] = []
   const skipped: string[] = []
 

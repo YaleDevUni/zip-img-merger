@@ -156,7 +156,12 @@ async function scanFolder(ref: FolderRef): Promise<ScanResult> {
 
   const zipNames: string[] = []
   for await (const [name, handle] of dir.entries()) {
-    if (handle.kind === 'file' && name.toLowerCase().endsWith('.zip')) zipNames.push(name)
+    // macOS는 ZIP 파일 자체에도 리소스 포크(`._원본.zip`)를 만든다.
+    // 확장자가 .zip이라 그냥 두면 "열 수 없는 ZIP"으로 잡힌다.
+    if (handle.kind !== 'file') continue
+    if (!name.toLowerCase().endsWith('.zip')) continue
+    if (isJunkEntry(name)) continue
+    zipNames.push(name)
   }
   zipNames.sort()
 

@@ -132,6 +132,7 @@ export default function App() {
       {(status === 'ready' || status === 'merging') && (
         <OptionsPanel
           deleteOriginals={deleteOriginals}
+          zipCount={zipFiles.length}
           output={output}
           outputFileName={outputFileName}
           onDeleteOriginalsChange={setDeleteOriginals}
