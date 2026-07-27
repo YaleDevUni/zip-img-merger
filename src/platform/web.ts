@@ -59,6 +59,58 @@ function emitProgress(progress: MergeProgress) {
   for (const listener of progressListeners) listener(progress)
 }
 
+/** ZIP 타임스탬프가 표현할 수 있는 연도 범위 */
+const ZIP_MIN_YEAR = 1980
+const ZIP_MAX_YEAR = 2107
+
+function safeDate(date: Date | undefined): Date {
+  if (!date || Number.isNaN(date.getTime())) return new Date()
+  const year = date.getFullYear()
+  return year < ZIP_MIN_YEAR || year > ZIP_MAX_YEAR ? new Date() : date
+}
+
+const WRITE_BUFFER_BYTES = 4 * 1024 * 1024
+
+/**
+ * FileSystemWritableFileStream은 write() 한 번마다 브라우저 프로세스 경계를
+ * 넘는다. zip.js가 내보내는 작은 청크를 그대로 흘리면 그 왕복이 병목이 되므로,
+ * 일정 크기로 모아서 넘긴다.
+ */
+function bufferedWritable(target: FileSystemWritableFileStream): WritableStream<Uint8Array> {
+  let pending: Uint8Array[] = []
+  let pendingBytes = 0
+
+  async function flush() {
+    if (pendingBytes === 0) return
+    const merged = new Uint8Array(pendingBytes)
+    let offset = 0
+    for (const chunk of pending) {
+      merged.set(chunk, offset)
+      offset += chunk.length
+    }
+    pending = []
+    pendingBytes = 0
+    await target.write(merged)
+  }
+
+  return new WritableStream<Uint8Array>({
+    async write(chunk) {
+      pending.push(chunk)
+      pendingBytes += chunk.length
+      if (pendingBytes >= WRITE_BUFFER_BYTES) await flush()
+    },
+    async close() {
+      await flush()
+      await target.close()
+    },
+    async abort() {
+      pending = []
+      pendingBytes = 0
+      await target.abort().catch(() => {})
+    },
+  })
+}
+
 function failure(
   errorCode: MergeResult['errorCode'],
   detail?: string,
@@ -190,7 +242,7 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
   }
 
   // level 0 = STORE. 이미지는 이미 압축돼 있어 다시 압축할 이유가 없다.
-  const zipWriter = new ZipWriter(writable, { level: 0 })
+  const zipWriter = new ZipWriter(bufferedWritable(writable), { level: 0 })
 
   try {
     let globalIndex = 1
@@ -206,13 +258,22 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
       for (let j = 0; j < entries.length; j++) {
         const entry = entries[j]
 
-        // 항목 하나씩 꺼내 바로 출력 ZIP으로 넘긴다.
-        // 이미지 한 장 이상은 메모리에 올리지 않는다.
-        const blob = await entry.getData(new BlobWriter())
-        await zipWriter.add(sequentialName(globalIndex++, entry.filename), new BlobReader(blob), {
-          level: 0,
-          lastModDate: entry.lastModDate,
-        })
+        // 소스 항목을 출력 ZIP으로 직접 흘려보낸다. Blob으로 꺼냈다가 다시
+        // 넣으면 항목마다 전체 복사가 한 번 더 생겨 눈에 띄게 느려진다.
+        const relay = new TransformStream<Uint8Array, Uint8Array>()
+        const pump = entry.getData(relay.writable)
+        pump.catch(() => {})  // add()가 먼저 실패할 때의 unhandled rejection 방지
+
+        await zipWriter.add(
+          sequentialName(globalIndex++, entry.filename),
+          { readable: relay.readable },
+          {
+            level: 0,
+            lastModDate: safeDate(entry.lastModDate),
+            uncompressedSize: entry.uncompressedSize,
+          }
+        )
+        await pump
 
         filesWritten++
         reportProgress(i + 1, info.name, j === entries.length - 1)
