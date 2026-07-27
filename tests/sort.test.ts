@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   deriveOutputFileName,
   extname,
+  isJunkEntry,
   normalizeOutputFileName,
   parseAnyNumber,
   parseTrailingNumber,
@@ -118,6 +119,36 @@ describe('normalizeOutputFileName', () => {
     expect(normalizeOutputFileName('../escaped.zip')).toBe('.._escaped.zip')
     expect(normalizeOutputFileName('a/b.zip')).toBe('a_b.zip')
     expect(normalizeOutputFileName('a\\b.zip')).toBe('a_b.zip')
+  })
+})
+
+describe('isJunkEntry', () => {
+  it('AppleDouble 리소스 포크를 걸러낸다', () => {
+    expect(isJunkEntry('._cover.jpg')).toBe(true)
+    expect(isJunkEntry('sub/._001.png')).toBe(true)
+  })
+
+  it('__MACOSX 아래를 통째로 걸러낸다', () => {
+    expect(isJunkEntry('__MACOSX/._001.jpg')).toBe(true)
+    expect(isJunkEntry('__MACOSX/vol1/001.jpg')).toBe(true)
+    expect(isJunkEntry('vol1/__MACOSX/001.jpg')).toBe(true)
+  })
+
+  it('알려진 OS 메타데이터 파일을 걸러낸다', () => {
+    expect(isJunkEntry('.DS_Store')).toBe(true)
+    expect(isJunkEntry('sub/.ds_store')).toBe(true)
+    expect(isJunkEntry('Thumbs.db')).toBe(true)
+    expect(isJunkEntry('desktop.ini')).toBe(true)
+  })
+
+  it('정상 페이지는 남긴다', () => {
+    expect(isJunkEntry('001.jpg')).toBe(false)
+    expect(isJunkEntry('vol1/002.png')).toBe(false)
+    // 이름에 우연히 밑줄이나 점이 들어간 경우까지 지우면 안 된다
+    expect(isJunkEntry('_001.jpg')).toBe(false)
+    expect(isJunkEntry('a._b.jpg')).toBe(false)
+    expect(isJunkEntry('MACOSX/001.jpg')).toBe(false)
+    expect(isJunkEntry('thumbs.db.jpg')).toBe(false)
   })
 })
 

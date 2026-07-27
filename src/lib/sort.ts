@@ -55,6 +55,27 @@ export function sortZipFiles(entries: SortableZip[]): ZipFileInfo[] {
     .map(e => e.info)
 }
 
+/** 압축 프로그램이 끼워 넣는 OS 메타데이터 파일명 */
+const JUNK_BASENAMES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini'])
+
+/**
+ * 아카이브에 딸려온 OS 메타데이터인가.
+ *
+ * macOS는 ZIP을 만들 때 파일마다 AppleDouble 리소스 포크(`._원본이름`)를 넣고,
+ * 이를 `__MACOSX/` 폴더 아래 모아두기도 한다. 확장자가 원본과 같아서
+ * (`._cover.jpg`) 그냥 두면 이미지로 오인돼 썸네일과 페이지 번호를 망친다.
+ */
+export function isJunkEntry(entryPath: string): boolean {
+  const segments = entryPath.split('/')
+  if (segments.includes('__MACOSX')) return true
+
+  const base = segments[segments.length - 1]
+  if (!base) return false
+  if (base.startsWith('._')) return true
+
+  return JUNK_BASENAMES.has(base.toLowerCase())
+}
+
 /** ZIP 내부 항목을 페이지 순서대로 (숫자 인식 자연 정렬) */
 export function compareEntryNames(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true })

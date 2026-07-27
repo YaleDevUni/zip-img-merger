@@ -31,6 +31,7 @@ switchable at the top right.
   - Falls back to file modification date if no numbers exist
 - **Sequential renumbering** — files across all ZIPs are renumbered `00001`, `00002`, … with no gaps
 - **Page order preserved** — files inside each ZIP are sorted by filename using a natural (numeric-aware) sort, so `2.jpg` comes before `10.jpg`
+- **OS metadata ignored** — AppleDouble resource forks (`._page.jpg`), `__MACOSX/`, `.DS_Store`, `Thumbs.db`, and `desktop.ini` are excluded from page counts, thumbnails, and the merge
 - **Streaming output** — the merged ZIP is written to disk one entry at a time, so peak memory stays around the size of a single source ZIP rather than the whole merge
 - **Unreadable ZIPs are reported**, never silently dropped
 - **Overwrite protection** — merging refuses to run if the output file would overwrite one of the source ZIPs
@@ -207,6 +208,7 @@ correct base for notarization.
   - 숫자가 전혀 없으면 수정일 순 정렬
 - **연속 번호 부여** — 모든 ZIP의 파일을 `00001`, `00002`, … 순으로 번호 재부여 (빈 번호 없음)
 - **페이지 순서 유지** — 각 ZIP 내부 파일을 숫자를 인식하는 자연 정렬로 배열 (`2.jpg`가 `10.jpg`보다 앞)
+- **OS 메타데이터 무시** — macOS 리소스 포크(`._페이지.jpg`), `__MACOSX/`, `.DS_Store`, `Thumbs.db`, `desktop.ini`는 페이지 수·썸네일·병합에서 모두 제외
 - **스트리밍 출력** — 결과 ZIP을 한 항목씩 디스크에 기록해, 최대 메모리 사용량이 전체 병합 크기가 아니라 소스 ZIP 하나 수준으로 유지됨
 - **읽을 수 없는 ZIP 표시** — 조용히 건너뛰지 않고 목록으로 알림
 - **덮어쓰기 방지** — 아웃풋 파일이 원본 ZIP과 겹치면 병합을 거부

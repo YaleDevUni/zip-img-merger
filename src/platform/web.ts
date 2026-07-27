@@ -12,6 +12,7 @@ import {
   IMAGE_EXTS,
   compareEntryNames,
   extname,
+  isJunkEntry,
   normalizeOutputFileName,
   parseTrailingNumber,
   sequentialName,
@@ -73,13 +74,14 @@ function failure(
   }
 }
 
-function isFileEntry(entry: Entry): entry is FileEntry {
-  return !entry.directory
+function isMergeableEntry(entry: Entry): entry is FileEntry {
+  return !entry.directory && !isJunkEntry(entry.filename)
 }
 
+/** 스캔과 병합이 같은 목록을 봐야 개수와 진행률이 어긋나지 않는다 */
 function sortedEntries(entries: Entry[]): FileEntry[] {
   return entries
-    .filter(isFileEntry)
+    .filter(isMergeableEntry)
     .sort((a, b) => compareEntryNames(a.filename, b.filename))
 }
 

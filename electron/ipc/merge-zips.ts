@@ -4,7 +4,12 @@ import JSZip from 'jszip'
 import { ZipFile } from 'yazl'
 import type { IpcMainInvokeEvent } from 'electron'
 import type { MergeErrorCode, MergeOptions, MergeProgress, MergeResult } from '../../src/types/index'
-import { compareEntryNames, normalizeOutputFileName, sequentialName } from '../../src/lib/sort'
+import {
+  compareEntryNames,
+  isJunkEntry,
+  normalizeOutputFileName,
+  sequentialName,
+} from '../../src/lib/sort'
 
 const PROGRESS_THROTTLE_MS = 100
 
@@ -129,7 +134,7 @@ export async function mergeZips(
       const source = await JSZip.loadAsync(buffer)
 
       const entries = Object.values(source.files)
-        .filter(f => !f.dir)
+        .filter(f => !f.dir && !isJunkEntry(f.name))
         .sort((a, b) => compareEntryNames(a.name, b.name))
 
       reportProgress(i + 1, info.name, true)

@@ -6,16 +6,22 @@ import {
   IMAGE_EXTS,
   MIME_BY_EXT,
   compareEntryNames,
+  isJunkEntry,
   parseTrailingNumber,
   sortZipFiles,
   zipBaseName,
   type SortableZip,
 } from '../../src/lib/sort'
 
+/** 병합 대상이 되는 항목만 (디렉터리와 OS 메타데이터 제외) */
+function contentEntries(zip: JSZip) {
+  return Object.values(zip.files).filter(f => !f.dir && !isJunkEntry(f.name))
+}
+
 /** 첫 번째 이미지의 data URL. 이미지가 없으면 undefined */
 async function firstImageThumbnail(zip: JSZip): Promise<string | undefined> {
-  const image = Object.values(zip.files)
-    .filter(f => !f.dir && IMAGE_EXTS.has(path.extname(f.name).toLowerCase()))
+  const image = contentEntries(zip)
+    .filter(f => IMAGE_EXTS.has(path.extname(f.name).toLowerCase()))
     .sort((a, b) => compareEntryNames(a.name, b.name))[0]
 
   if (!image) return undefined
@@ -46,7 +52,7 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
 
       const buffer = await fs.promises.readFile(filePath)
       const zip = await JSZip.loadAsync(buffer)
-      const fileCount = Object.values(zip.files).filter(f => !f.dir).length
+      const fileCount = contentEntries(zip).length
 
       sortable.push({
         info: {

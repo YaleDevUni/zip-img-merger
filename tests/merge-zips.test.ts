@@ -205,6 +205,36 @@ describe('mergeZips', () => {
     expect(await readOutput(result.outputFile)).toEqual({ '00001.jpg': 'a' })
   })
 
+  it('OS 메타데이터를 페이지로 세지 않는다', async () => {
+    await makeZip('v_1.zip', {
+      '1.jpg': 'a1',
+      '._1.jpg': 'applesingle-junk',
+      '__MACOSX/._1.jpg': 'junk',
+      '.DS_Store': 'junk',
+      '2.jpg': 'a2',
+    })
+    await makeZip('v_2.zip', { '1.jpg': 'b1', 'Thumbs.db': 'junk' })
+
+    // fileCount를 실제 스캔값으로 맞춘다
+    const scan = await scanFolder(dir)
+
+    const result = await mergeZips(collectingSink().sink, {
+      folderPath: dir,
+      zipFiles: scan.files,
+      deleteOriginals: false,
+      outputPath: dir,
+      outputFileName: 'out.zip',
+    })
+
+    expect(scan.files.map(f => f.fileCount)).toEqual([2, 1])
+    expect(result.totalFiles).toBe(3)
+    expect(await readOutput(result.outputFile)).toEqual({
+      '00001.jpg': 'a1',
+      '00002.jpg': 'a2',
+      '00003.jpg': 'b1',
+    })
+  })
+
   it('스캔 결과를 그대로 병합에 넘길 수 있다', async () => {
     await makeZip('v_10.zip', { 'a.jpg': 'x' })
     await makeZip('v_2.zip', { 'a.jpg': 'y' })
