@@ -10,6 +10,11 @@ declare global {
   interface FileSystemHandle {
     queryPermission?(descriptor?: FileSystemPermissionDescriptor): Promise<PermissionState>
     requestPermission?(descriptor?: FileSystemPermissionDescriptor): Promise<PermissionState>
+    /**
+     * 부모 디렉터리 핸들 없이 자기 자신을 지운다 (Chrome 110+).
+     * 파일 선택기로 고른 ZIP은 부모 폴더를 알 수 없어 이 경로로만 지울 수 있다.
+     */
+    remove?(options?: { recursive?: boolean }): Promise<void>
   }
 
   interface FileSystemDirectoryHandle {
@@ -28,5 +33,13 @@ declare global {
       mode?: 'read' | 'readwrite'
       startIn?: string | FileSystemHandle
     }): Promise<FileSystemDirectoryHandle>
+
+    showOpenFilePicker?(options?: {
+      id?: string
+      multiple?: boolean
+      excludeAcceptAllOption?: boolean
+      startIn?: string | FileSystemHandle
+      types?: { description?: string; accept: Record<string, string[]> }[]
+    }): Promise<FileSystemFileHandle[]>
   }
 }

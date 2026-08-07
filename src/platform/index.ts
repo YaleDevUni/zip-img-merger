@@ -9,4 +9,4 @@ import type { PlatformAPI } from './types'
 export const platform: PlatformAPI =
   typeof window !== 'undefined' && window.electronAPI ? electronPlatform : webPlatform
 
-export type { FolderRef, MergeRequest, PlatformAPI } from './types'
+export type { FolderRef, MergeRequest, PlatformAPI, ZipAddResult } from './types'

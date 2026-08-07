@@ -1,7 +1,7 @@
 {
   "name": "zip-img-merger",
   "version": "1.0.0",
-  "description": "ZIP image merger — desktop (Electron) and browser (File System Access API)",
+  "description": "ZIP image merger for the browser (File System Access API). The Electron desktop build is deprecated and no longer gets new features.",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "ELECTRON_RUN_AS_NODE='' vite",

@@ -1,15 +1,25 @@
 import { useRef, useState } from 'react'
 import { useI18n } from '../i18n/index'
+import { hasMixedOrigins } from '../lib/list'
 import type { ZipFileInfo } from '../types/index'
 
 interface FileListProps {
   zipFiles: ZipFileInfo[]
   onReorder: (newOrder: ZipFileInfo[]) => void
   onRemove: (filePath: string) => void
+  onSort: () => void
+  onClear: () => void
   thumbSize: number
 }
 
-export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListProps) {
+export function FileList({
+  zipFiles,
+  onReorder,
+  onRemove,
+  onSort,
+  onClear,
+  thumbSize,
+}: FileListProps) {
   const { t } = useI18n()
   const dragIndex = useRef<number | null>(null)
   const [dropTarget, setDropTarget] = useState<number | null>(null)
@@ -17,6 +27,18 @@ export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListP
   if (zipFiles.length === 0) return null
 
   const totalFiles = zipFiles.reduce((sum, z) => sum + z.fileCount, 0)
+  // 한 곳에서만 담았다면 출처를 줄마다 보여줄 이유가 없다
+  const showOrigin = hasMixedOrigins(zipFiles)
+
+  const toolButtonStyle = {
+    background: 'var(--surface-2)',
+    color: 'var(--text-muted)',
+    border: '1px solid var(--border)',
+    borderRadius: 4,
+    padding: '3px 8px',
+    fontSize: 11,
+    whiteSpace: 'nowrap' as const,
+  }
 
   function handleDragStart(index: number) {
     dragIndex.current = index
@@ -70,9 +92,17 @@ export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListP
         <span style={{ fontWeight: 600 }}>
           {t.foundZips(zipFiles.length)}
         </span>
-        <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-          {t.totalFilesHint(totalFiles)}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+            {t.totalFilesHint(totalFiles)}
+          </span>
+          <button onClick={onSort} title={t.sortListHint} style={toolButtonStyle}>
+            {t.sortList}
+          </button>
+          <button onClick={onClear} style={toolButtonStyle}>
+            {t.clearList}
+          </button>
+        </div>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
@@ -140,8 +170,29 @@ export function FileList({ zipFiles, onReorder, onRemove, thumbSize }: FileListP
                 {index + 1}
               </span>
 
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>
-                {zip.name}
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+                <span style={{
+                  display: 'block',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontSize: 13,
+                }}>
+                  {zip.name}
+                </span>
+                {/* 여러 폴더에서 모아 담았을 때만 어디서 온 파일인지 밝힌다 */}
+                {showOrigin && (
+                  <span style={{
+                    display: 'block',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    fontSize: 11,
+                    color: 'var(--text-dim)',
+                  }}>
+                    {zip.origin ? `📁 ${zip.origin}` : t.originPicked}
+                  </span>
+                )}
               </span>
 
               <span style={{ color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
