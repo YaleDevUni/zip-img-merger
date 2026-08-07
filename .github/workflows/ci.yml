@@ -1,0 +1,37 @@
+name: CI
+
+# PR에서만 돈다. master push는 deploy-web.yml이 같은 검사를 하고 배포까지 하므로
+# 여기서 또 돌리면 실행만 두 번 된다.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# 같은 PR에 커밋을 이어 올리면 이전 실행은 취소한다 (배포와 달리 중간 결과가 필요 없다)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+      - run: npm test
+
+      # 배포 워크플로가 하는 빌드를 여기서 미리 깨뜨려 본다.
+      # 머지 후에야 번들이 안 만들어지는 걸 알게 되는 상황을 막는다.
+      - name: Build web bundle
+        run: npm run build:web
+        env:
+          PAGES_BASE: /${{ github.event.repository.name }}/
