@@ -1,12 +1,29 @@
-# ZIP Image Merger
+# ZIP Image Merger — Electron branch (archived)
+
+> [!CAUTION]
+> **This branch exists only to preserve the Electron desktop build.** It is frozen at the point where
+> the desktop app was deprecated and receives no further work — no features, no fixes.
+>
+> **Active development is on [`master`](https://github.com/YaleDevUni/zip-img-merger/tree/master),
+> which is web-only.** Use the web app: **[zip-img-merger →](https://yaledevuni.github.io/zip-img-merger/)**
+>
+> Anything the web app gained after this point — merging ZIPs gathered from several different folders,
+> picking individual ZIP files — is not here. This branch still scans one folder at a time.
+>
+> ---
+>
+> **이 브랜치는 Electron 데스크탑 빌드를 보존하기 위해서만 존재합니다.** 데스크탑 앱이 deprecated된
+> 시점에 동결되었고, 기능 추가도 수정도 더 이상 없습니다.
+>
+> **실제 개발은 웹 전용인 [`master`](https://github.com/YaleDevUni/zip-img-merger/tree/master)에서
+> 이어집니다.** 웹 앱을 사용하세요: **[zip-img-merger 열기 →](https://yaledevuni.github.io/zip-img-merger/)**
+>
+> 이 시점 이후 웹 앱에 추가된 기능(여러 폴더에 흩어진 ZIP 병합, ZIP 개별 선택)은 여기 없습니다.
+> 이 브랜치는 여전히 폴더 하나만 스캔합니다.
+
+---
 
 Merges multiple ZIP files (containing images) into a single ZIP, sorted by the number in each filename.
-
-> [!NOTE]
-> **The web app is the maintained version.** The Electron desktop build is **deprecated** — it still
-> builds and runs, but it no longer receives new features. Notably, adding ZIPs from several different
-> folders and picking individual ZIP files are **web-only**; the desktop app can still only scan one
-> folder at a time.
 
 **한국어 설명은 아래에 있습니다.**
 
