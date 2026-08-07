@@ -1,7 +1,12 @@
 # ZIP Image Merger
 
 Merges multiple ZIP files (containing images) into a single ZIP, sorted by the number in each filename.
-Available as a **web app** (no install) and a **macOS desktop app**.
+
+> [!NOTE]
+> **The web app is the maintained version.** The Electron desktop build is **deprecated** — it still
+> builds and runs, but it no longer receives new features. Notably, adding ZIPs from several different
+> folders and picking individual ZIP files are **web-only**; the desktop app can still only scan one
+> folder at a time.
 
 **한국어 설명은 아래에 있습니다.**
 
@@ -25,8 +30,14 @@ switchable at the top right.
 
 ## Features
 
-- **Drag & drop** a folder or type an absolute path to scan for ZIP files
-- **Auto sort** by trailing number in filename (e.g. `vol_001.zip`, `vol_002.zip`)
+- **Build the list from anywhere** (web) — drag & drop folders *and* individual `.zip` files, mixed and
+  several at once, or pick ZIP files through the file picker. Every add appends to the list instead of
+  replacing it, so a single merge can pull ZIPs out of **different folders**. Rows show where each ZIP
+  came from once more than one source is involved. (Desktop app: one folder at a time — deprecated.)
+- **Duplicates are skipped**, compared by actual file identity — two different folders may each hold a
+  `vol_1.zip` and both are kept
+- **Auto sort** by trailing number in filename (e.g. `vol_001.zip`, `vol_002.zip`), on the list as a
+  whole — including ZIPs gathered from different folders — via the *Auto-sort* button
   - Falls back to any number found in the filename
   - Falls back to file modification date if no numbers exist
 - **Sequential renumbering** — files across all ZIPs are renumbered `00001`, `00002`, … with no gaps
@@ -37,7 +48,7 @@ switchable at the top right.
 - **Overwrite protection** — merging refuses to run if the output file would overwrite one of the source ZIPs
 - **Thumbnail preview** of the first image in each ZIP (adjustable size: 50 / 80 / 120 / 200 px)
 - **Drag to reorder** ZIP files before merging
-- **Remove individual ZIPs** from the list without deleting them from disk
+- **Remove individual ZIPs** from the list, or clear the list, without deleting anything from disk
 - **Configurable options**
   - Output folder path (drag & drop supported)
   - Output filename (auto-derived from first ZIP, fully editable)
@@ -110,6 +121,11 @@ UI test for a platform by name:
 |---|---|---|---|
 | `supportsPathInput` | ✅ | ❌ | Browsers never expose real filesystem paths |
 | `deletesToTrash` | ✅ | ❌ | `shell.trashItem` has no File System Access API equivalent |
+| `supportsFilePick` | ❌ | ✅ | Picking individual ZIPs and mixing folders is web-only (the desktop adapter is deprecated and stays folder-at-a-time) |
+
+The web adapter keeps a **handle per ZIP** rather than one source folder, which is what lets a single
+merge span several folders: `ZipFileInfo.path` is an opaque token into that registry, and identity
+(duplicates, and the refusal to overwrite a source ZIP) is decided with `isSameEntry`, not by filename.
 
 The UI reads those flags to decide what to render and which warning to show, so adding a third
 target would not require touching the components.
@@ -181,10 +197,12 @@ correct base for notarization.
 
 ## How It Works
 
-1. Drop a folder containing ZIP files
-2. The app scans and sorts them by the trailing number in each filename
+1. Drop folders and/or `.zip` files onto the app — or use **Add folder** / **Add ZIP files**. Repeat as
+   often as you like; each add appends, so the list can span several folders
+2. The app scans each new batch and sorts it by the trailing number in each filename. **Auto-sort**
+   re-sorts the whole list at once
 3. Preview the sorted list — drag rows to reorder, click × to remove
-4. Set output path and filename in the options bar
+4. Set output folder and filename in the options bar
 5. Click **Merge** — files inside each ZIP are renumbered sequentially and packed into one output ZIP
 
 ---
@@ -194,7 +212,11 @@ correct base for notarization.
 # ZIP Image Merger (한국어)
 
 여러 ZIP 파일(이미지 포함)을 파일명의 숫자 순서대로 하나의 ZIP으로 병합합니다.
-**웹 앱**(설치 불필요)과 **macOS 데스크탑 앱** 두 가지로 제공됩니다.
+
+> [!NOTE]
+> **웹 앱이 기준 버전입니다.** Electron 데스크탑 빌드는 **deprecated** 상태로, 빌드와 실행은 되지만
+> 새 기능은 더 이상 들어가지 않습니다. 특히 **서로 다른 폴더의 ZIP을 모아 담거나 ZIP 파일을 개별로
+> 고르는 기능은 웹 전용**이며, 데스크탑 앱은 여전히 폴더 하나만 스캔합니다.
 
 ## ▶ 브라우저에서 바로 사용
 
@@ -213,8 +235,14 @@ correct base for notarization.
 
 ## 기능
 
-- 폴더 **드래그&드롭** 또는 절대경로 직접 입력으로 ZIP 파일 스캔
-- **자동 정렬** — 파일명 끝 숫자 기준 (예: `vol_001.zip`, `vol_002.zip`)
+- **어디서든 목록에 담기** (웹) — 폴더와 `.zip` 파일을 섞어서, 여러 개를 한 번에 **드래그&드롭**하거나
+  파일 선택기로 ZIP만 골라 담을 수 있습니다. 담을 때마다 기존 목록을 지우지 않고 뒤에 붙이므로
+  **서로 다른 폴더에 흩어진 ZIP도 한 번에 병합**할 수 있습니다. 출처가 둘 이상이면 각 줄에 어느
+  폴더에서 왔는지 표시됩니다. (데스크탑 앱은 폴더 하나만 — deprecated)
+- **중복 자동 제외** — 파일명이 아니라 실제 파일 자체로 비교하므로, 다른 폴더에 있는 동명의
+  `vol_1.zip`은 둘 다 담깁니다
+- **자동 정렬** — 파일명 끝 숫자 기준 (예: `vol_001.zip`, `vol_002.zip`). *자동 정렬* 버튼으로
+  여러 폴더에서 모은 목록 전체를 다시 세울 수 있습니다
   - 끝 숫자 없으면 파일명 안의 숫자로 정렬
   - 숫자가 전혀 없으면 수정일 순 정렬
 - **연속 번호 부여** — 모든 ZIP의 파일을 `00001`, `00002`, … 순으로 번호 재부여 (빈 번호 없음)
@@ -225,7 +253,7 @@ correct base for notarization.
 - **덮어쓰기 방지** — 아웃풋 파일이 원본 ZIP과 겹치면 병합을 거부
 - **썸네일 미리보기** — 각 ZIP의 첫 번째 이미지 표시 (50 / 80 / 120 / 200 px 조절 가능)
 - **드래그로 순서 변경** — 병합 전 ZIP 순서를 직접 조정
-- **개별 제거** — 목록에서 특정 ZIP을 제외 (실제 파일 삭제 아님)
+- **개별 제거 / 목록 비우기** — 목록에서만 빼며 실제 파일은 그대로 둠
 - **옵션 설정**
   - 아웃풋 폴더 경로 (드래그&드롭 지원)
   - 아웃풋 파일명 (첫 번째 ZIP 이름 기반 자동 설정, 직접 수정 가능)
@@ -296,6 +324,11 @@ React UI는 두 타깃이 공유합니다. 플랫폼에 의존하는 부분은 �
 |---|---|---|---|
 | `supportsPathInput` | ✅ | ❌ | 브라우저는 실제 파일 경로를 절대 노출하지 않음 |
 | `deletesToTrash` | ✅ | ❌ | `shell.trashItem`에 대응하는 File System Access API가 없음 |
+| `supportsFilePick` | ❌ | ✅ | ZIP 개별 선택과 여러 폴더 혼합은 웹 전용 (Electron 어댑터는 deprecated라 폴더 단위 유지) |
+
+웹 어댑터는 소스 폴더 하나가 아니라 **ZIP마다 핸들을 따로** 들고 있고, 그래서 한 번의 병합이 여러
+폴더에 걸칠 수 있습니다. `ZipFileInfo.path`는 그 레지스트리의 불투명한 키이며, 중복 판정과
+"원본을 덮어쓰는 아웃풋 거부"는 파일명이 아니라 `isSameEntry`로 판단합니다.
 
 UI는 이 플래그만 보고 무엇을 그릴지, 어떤 경고를 띄울지 정하므로, 세 번째 타깃이 생겨도 컴포넌트를 고칠 필요가 없습니다.
 
@@ -368,10 +401,11 @@ library validation)는 Hardened Runtime에서 Electron이 요구하는 항목이
 
 ## 동작 방식
 
-1. ZIP 파일이 있는 폴더를 드롭
-2. 앱이 파일명 끝 숫자를 파싱해 정렬된 목록 표시
+1. 폴더나 `.zip` 파일을 앱에 드롭 — 또는 **폴더 추가** / **ZIP 파일 추가** 버튼 사용.
+   담을 때마다 목록 뒤에 붙으므로 여러 폴더에서 계속 모아 담을 수 있음
+2. 새로 담은 묶음을 파일명 끝 숫자로 정렬해 목록에 표시 (**자동 정렬** 버튼으로 목록 전체를 다시 정렬)
 3. 목록에서 드래그로 순서 변경, × 버튼으로 개별 제거
-4. 옵션에서 저장 경로와 파일명 설정
+4. 옵션에서 저장 폴더와 파일명 설정
 5. **병합하기** 클릭 → 각 ZIP의 파일이 순서대로 번호 부여되어 하나의 ZIP으로 출력
 
 ## 라이선스

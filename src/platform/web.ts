@@ -7,7 +7,7 @@ import {
   type FileEntry,
 } from '@zip.js/zip.js'
 import type { MergeProgress, MergeResult, ScanResult, ZipFileInfo } from '../types/index'
-import type { FolderRef, MergeRequest, PlatformAPI } from './types'
+import type { FolderRef, MergeRequest, PlatformAPI, ZipAddResult } from './types'
 import {
   IMAGE_EXTS,
   compareEntryNames,
@@ -30,10 +30,25 @@ const PROGRESS_THROTTLE_MS = 100
 const directoryHandles = new Map<string, FileSystemDirectoryHandle>()
 let nextToken = 1
 
-const progressListeners = new Set<(progress: MergeProgress) => void>()
+/**
+ * 목록에 담긴 ZIP 하나하나의 출처.
+ *
+ * 예전에는 "소스 폴더 하나 + 그 안의 파일명"으로 원본을 다시 열었지만,
+ * 이제 목록은 여러 폴더에서, 혹은 파일 선택기에서 모은 것이 섞인다.
+ * 그래서 파일 핸들을 항목별로 들고 있고 `ZipFileInfo.path`가 그 키다.
+ */
+interface ZipSource {
+  handle: FileSystemFileHandle
+  /** 폴더를 스캔해서 들어온 경우의 부모 디렉터리. 파일로 골랐다면 null */
+  dir: FileSystemDirectoryHandle | null
+  info: ZipFileInfo
+  mtimeMs: number
+}
 
-/** 스캔할 때마다 이전 썸네일 object URL을 해제한다 */
-let liveThumbnails: string[] = []
+const zipSources = new Map<string, ZipSource>()
+let nextZipToken = 1
+
+const progressListeners = new Set<(progress: MergeProgress) => void>()
 
 function register(handle: FileSystemDirectoryHandle): FolderRef {
   const token = `fsa:${nextToken++}`
@@ -49,7 +64,7 @@ function resolveHandle(ref: FolderRef): FileSystemDirectoryHandle {
   return handle
 }
 
-async function ensureWritable(handle: FileSystemDirectoryHandle): Promise<boolean> {
+async function ensureWritable(handle: FileSystemHandle): Promise<boolean> {
   if (!handle.requestPermission) return true
   const state = await handle.requestPermission({ mode: 'readwrite' })
   return state === 'granted'
@@ -143,56 +158,173 @@ async function firstImageThumbnail(entries: FileEntry[]): Promise<string | undef
   if (!image) return undefined
 
   const blob = await image.getData(new BlobWriter())
-  const url = URL.createObjectURL(blob)
-  liveThumbnails.push(url)
-  return url
+  return URL.createObjectURL(blob)
 }
 
-async function scanFolder(ref: FolderRef): Promise<ScanResult> {
-  const dir = resolveHandle(ref)
+/** 확장자가 .zip이고 OS가 끼워 넣은 리소스 포크(`._원본.zip`)가 아닌가 */
+function looksLikeZip(name: string): boolean {
+  return name.toLowerCase().endsWith('.zip') && !isJunkEntry(name)
+}
 
-  for (const url of liveThumbnails) URL.revokeObjectURL(url)
-  liveThumbnails = []
+/** 이미 담긴 것과 같은 파일인가. 이름이 같을 때만 실제 핸들을 비교한다 */
+async function findRegistered(handle: FileSystemFileHandle): Promise<ZipSource | null> {
+  for (const source of zipSources.values()) {
+    if (source.handle.name !== handle.name) continue
+    if (await source.handle.isSameEntry(handle)) return source
+  }
+  return null
+}
 
+/**
+ * ZIP 하나를 읽어 레지스트리에 등록한다.
+ * 이미 담긴 파일이면 새로 읽지 않고 기존 항목을 그대로 돌려준다
+ * (썸네일 object URL이 중복으로 생기지 않게).
+ * 열 수 없으면 예외를 던진다 — 호출자가 skipped로 모은다.
+ */
+async function registerZip(
+  handle: FileSystemFileHandle,
+  dir: FileSystemDirectoryHandle | null,
+  origin: string
+): Promise<SortableZip> {
+  const existing = await findRegistered(handle)
+  if (existing) return { info: existing.info, mtimeMs: existing.mtimeMs }
+
+  const file = await handle.getFile()
+  const reader = new ZipReader(new BlobReader(file))
+  const entries = sortedEntries(await reader.getEntries())
+  const thumbnail = await firstImageThumbnail(entries)
+  await reader.close()
+
+  const token = `zip:${nextZipToken++}`
+  const info: ZipFileInfo = {
+    name: handle.name,
+    path: token,
+    trailingNumber: parseTrailingNumber(zipBaseName(handle.name)) ?? -1,
+    fileCount: entries.length,
+    mtimeMs: file.lastModified,
+    ...(origin ? { origin } : {}),
+    ...(thumbnail ? { thumbnail } : {}),
+  }
+
+  zipSources.set(token, { handle, dir, info, mtimeMs: file.lastModified })
+  return { info, mtimeMs: file.lastModified }
+}
+
+/** 폴더 안의 ZIP을 모두 읽는다 (하위 폴더는 보지 않는다) */
+async function collectFromDirectory(
+  dir: FileSystemDirectoryHandle,
+  into: SortableZip[],
+  skipped: string[]
+): Promise<void> {
   const zipNames: string[] = []
   for await (const [name, handle] of dir.entries()) {
-    // macOS는 ZIP 파일 자체에도 리소스 포크(`._원본.zip`)를 만든다.
-    // 확장자가 .zip이라 그냥 두면 "열 수 없는 ZIP"으로 잡힌다.
     if (handle.kind !== 'file') continue
-    if (!name.toLowerCase().endsWith('.zip')) continue
-    if (isJunkEntry(name)) continue
+    if (!looksLikeZip(name)) continue
     zipNames.push(name)
   }
   zipNames.sort()
 
-  const sortable: SortableZip[] = []
-  const skipped: string[] = []
-
   for (const name of zipNames) {
     try {
-      const file = await (await dir.getFileHandle(name)).getFile()
-      const reader = new ZipReader(new BlobReader(file))
-      const entries = sortedEntries(await reader.getEntries())
-
-      sortable.push({
-        info: {
-          name,
-          path: name,  // 웹에서는 폴더 핸들 기준 파일명이 곧 식별자다
-          trailingNumber: parseTrailingNumber(zipBaseName(name)) ?? -1,
-          fileCount: entries.length,
-          thumbnail: await firstImageThumbnail(entries),
-        },
-        mtimeMs: file.lastModified,
-      })
-
-      await reader.close()
+      into.push(await registerZip(await dir.getFileHandle(name), dir, dir.name))
     } catch {
       // 손상됐거나 읽을 수 없는 ZIP — 조용히 버리지 않고 호출자에게 알린다
       skipped.push(name)
     }
   }
+}
+
+async function scanFolder(ref: FolderRef): Promise<ScanResult> {
+  const dir = resolveHandle(ref)
+  const sortable: SortableZip[] = []
+  const skipped: string[] = []
+
+  await collectFromDirectory(dir, sortable, skipped)
 
   return { files: sortZipFiles(sortable), skipped }
+}
+
+async function pickZipFiles(): Promise<ZipAddResult> {
+  if (!window.showOpenFilePicker) return { files: [], skipped: [] }
+
+  let handles: FileSystemFileHandle[]
+  try {
+    handles = await window.showOpenFilePicker({
+      multiple: true,
+      types: [{ description: 'ZIP', accept: { 'application/zip': ['.zip'] } }],
+    })
+  } catch {
+    // 사용자가 취소함
+    return { files: [], skipped: [] }
+  }
+
+  const sortable: SortableZip[] = []
+  const skipped: string[] = []
+
+  for (const handle of handles) {
+    try {
+      // 파일 선택기로 고른 파일은 부모 폴더를 알 수 없다 (dir = null)
+      sortable.push(await registerZip(handle, null, ''))
+    } catch {
+      skipped.push(handle.name)
+    }
+  }
+
+  return { files: sortZipFiles(sortable), skipped }
+}
+
+async function zipsFromDrop(event: DragEvent): Promise<ZipAddResult> {
+  const items = Array.from(event.dataTransfer?.items ?? [])
+  // DataTransferItemList는 핸들러가 끝나면 비워진다. await 하기 전에
+  // 모든 핸들 요청을 걸어둬야 두 번째 항목부터 사라지지 않는다.
+  const pending = items.map(item => item.getAsFileSystemHandle?.() ?? Promise.resolve(null))
+  const handles = await Promise.all(pending.map(p => p.catch(() => null)))
+
+  const sortable: SortableZip[] = []
+  const skipped: string[] = []
+  let folder: FolderRef | undefined
+
+  for (const handle of handles) {
+    if (!handle) continue
+
+    if (handle.kind === 'directory') {
+      const dir = handle as FileSystemDirectoryHandle
+      // 폴더를 떨어뜨렸다면 아웃풋 기본값 후보로도 쓴다
+      if (!folder) folder = register(dir)
+      await collectFromDirectory(dir, sortable, skipped)
+      continue
+    }
+
+    if (!looksLikeZip(handle.name)) continue
+    try {
+      sortable.push(await registerZip(handle as FileSystemFileHandle, null, ''))
+    } catch {
+      skipped.push(handle.name)
+    }
+  }
+
+  return { files: sortZipFiles(sortable), skipped, ...(folder ? { folder } : {}) }
+}
+
+/** 목록에서 빠진 항목의 썸네일 URL과 핸들을 놓아준다 */
+function release(paths: string[]): void {
+  for (const path of paths) {
+    const source = zipSources.get(path)
+    if (!source) continue
+    if (source.info.thumbnail) URL.revokeObjectURL(source.info.thumbnail)
+    zipSources.delete(path)
+  }
+}
+
+/** 원본 삭제. 부모 폴더를 알면 그쪽으로, 모르면 핸들 자신을 지운다 */
+async function removeOriginal(source: ZipSource): Promise<void> {
+  if (source.dir) {
+    await source.dir.removeEntry(source.handle.name)
+    return
+  }
+  if (!source.handle.remove) throw new Error('remove() is not supported in this browser')
+  if (!(await ensureWritable(source.handle))) throw new Error('write permission denied')
+  await source.handle.remove()
 }
 
 async function merge(request: MergeRequest): Promise<MergeResult> {
@@ -200,11 +332,16 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
 
   if (zipFiles.length === 0) return failure('no-files')
 
-  let sourceDir: FileSystemDirectoryHandle
   let outputDir: FileSystemDirectoryHandle
+  const sources: ZipSource[] = []
   try {
-    sourceDir = resolveHandle(request.source)
     outputDir = resolveHandle(request.output)
+    for (const info of zipFiles) {
+      const source = zipSources.get(info.path)
+      // 새로고침 등으로 핸들이 사라졌다 — 폴더 만료와 같은 상황이다
+      if (!source) throw new FolderExpiredError(info.path)
+      sources.push(source)
+    }
   } catch {
     return failure('folder-expired')
   }
@@ -215,9 +352,16 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
 
   // 아웃풋이 원본 중 하나를 덮어쓰면 읽는 도중 원본이 깨지고,
   // 원본 삭제 옵션까지 켜져 있으면 결과물 자체가 지워진다.
-  if (await sourceDir.isSameEntry(outputDir)) {
-    const collision = zipFiles.find(zip => zip.name === outputName)
-    if (collision) return failure('output-collision', collision.name)
+  // 원본이 여러 폴더에서 왔으므로 이름이 아니라 핸들로 따진다.
+  try {
+    const existing = await outputDir.getFileHandle(outputName)
+    for (const source of sources) {
+      if (await source.handle.isSameEntry(existing)) {
+        return failure('output-collision', source.info.name)
+      }
+    }
+  } catch {
+    // 아직 없는 파일이면 충돌할 원본도 없다
   }
 
   const totalFiles = zipFiles.reduce((sum, zip) => sum + zip.fileCount, 0)
@@ -252,9 +396,9 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
   try {
     let globalIndex = 1
 
-    for (let i = 0; i < zipFiles.length; i++) {
-      const info = zipFiles[i]
-      const file = await (await sourceDir.getFileHandle(info.path)).getFile()
+    for (let i = 0; i < sources.length; i++) {
+      const info = sources[i].info
+      const file = await sources[i].handle.getFile()
       const reader = new ZipReader(new BlobReader(file))
       const entries = sortedEntries(await reader.getEntries())
 
@@ -301,11 +445,11 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
 
   const deleteFailed: string[] = []
   if (deleteOriginals) {
-    for (const info of zipFiles) {
+    for (const source of sources) {
       try {
-        await sourceDir.removeEntry(info.path)
+        await removeOriginal(source)
       } catch {
-        deleteFailed.push(info.name)
+        deleteFailed.push(source.info.name)
       }
     }
   }
@@ -321,6 +465,7 @@ async function merge(request: MergeRequest): Promise<MergeResult> {
 export const webPlatform: PlatformAPI = {
   kind: 'web',
   supportsPathInput: false,
+  supportsFilePick: true,
   // File System Access API에는 휴지통이 없다 — removeEntry는 영구 삭제다
   deletesToTrash: false,
   available: typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function',
@@ -355,6 +500,9 @@ export const webPlatform: PlatformAPI = {
   },
 
   scanFolder,
+  pickZipFiles,
+  zipsFromDrop,
+  release,
   merge,
 
   onProgress(callback): () => void {

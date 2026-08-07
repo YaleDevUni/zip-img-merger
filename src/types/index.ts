@@ -1,10 +1,14 @@
 export interface ZipFileInfo {
   name: string
-  /** 플랫폼이 파일을 다시 열 때 쓰는 식별자 (Electron: 절대경로, Web: 폴더 내 파일명) */
+  /** 플랫폼이 파일을 다시 열 때 쓰는 식별자 (Electron: 절대경로, Web: 핸들 토큰) */
   path: string
   trailingNumber: number  // 파일명 끝 숫자, 없으면 -1
   fileCount: number
   thumbnail?: string  // data URL 또는 object URL
+  /** 이 ZIP이 어디서 왔는지 (폴더 이름). 파일 선택기로 고른 경우 비어 있다 */
+  origin?: string
+  /** 수정일. 목록을 다시 정렬할 때 3순위 기준으로 쓴다 */
+  mtimeMs?: number
 }
 
 export interface ScanResult {

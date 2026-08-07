@@ -19,20 +19,29 @@ const ko = {
   language: '언어',
 
   dropPlaceholder: '폴더를 드래그하거나 경로를 입력하세요',
-  dropPlaceholderWeb: '폴더를 드래그하거나 선택하세요',
+  dropPlaceholderWeb: '폴더나 ZIP 파일을 드래그하세요',
   browse: '탐색',
   confirm: '확인',
   selectFolder: '폴더 선택',
+  addFolder: '폴더 추가',
+  addZipFiles: 'ZIP 파일 추가',
+  addMoreHint: '서로 다른 폴더의 ZIP도 계속 추가할 수 있습니다',
 
   scanning: 'ZIP 파일 스캔 중...',
-  noZipsFound: '이 폴더에서 읽을 수 있는 ZIP 파일을 찾지 못했습니다.',
+  noZipsFound: '읽을 수 있는 ZIP 파일을 찾지 못했습니다.',
   skippedZips: (count: number, names: string) =>
     `열 수 없어 제외된 ZIP ${count}개: ${names}`,
+  duplicateZips: (count: number, names: string) =>
+    `이미 목록에 있어 건너뛴 ZIP ${count}개: ${names}`,
 
-  foundZips: (count: number) => `발견된 ZIP 파일 (${count}개)`,
+  foundZips: (count: number) => `병합할 ZIP 파일 (${count}개)`,
   totalFilesHint: (count: number) => `총 ${count}개 파일 · 드래그로 순서 변경 가능`,
   fileCount: (count: number) => `${count}개`,
   removeFromList: '목록에서 제거',
+  sortList: '자동 정렬',
+  sortListHint: '파일명 끝 숫자 순으로 목록 전체를 다시 정렬합니다',
+  clearList: '목록 비우기',
+  originPicked: '직접 고른 파일',
 
   outputPathPlaceholder: '아웃풋 경로 (폴더 드래그 가능)',
   outputFolderPlaceholder: '아웃풋 폴더',
@@ -95,20 +104,29 @@ const en: Messages = {
   language: 'Language',
 
   dropPlaceholder: 'Drag a folder here, or type an absolute path',
-  dropPlaceholderWeb: 'Drag a folder here, or choose one',
+  dropPlaceholderWeb: 'Drag folders or ZIP files here',
   browse: 'Browse',
   confirm: 'Go',
   selectFolder: 'Choose folder',
+  addFolder: 'Add folder',
+  addZipFiles: 'Add ZIP files',
+  addMoreHint: 'Keep adding — ZIPs from different folders are welcome',
 
   scanning: 'Scanning for ZIP files…',
-  noZipsFound: 'No readable ZIP files were found in this folder.',
+  noZipsFound: 'No readable ZIP files were found.',
   skippedZips: (count: number, names: string) =>
     `${count} ZIP file${count === 1 ? '' : 's'} skipped (could not be opened): ${names}`,
+  duplicateZips: (count: number, names: string) =>
+    `${count} ZIP file${count === 1 ? '' : 's'} already in the list, skipped: ${names}`,
 
-  foundZips: (count: number) => `ZIP files found (${count})`,
+  foundZips: (count: number) => `ZIP files to merge (${count})`,
   totalFilesHint: (count: number) => `${count} files total · drag rows to reorder`,
   fileCount: (count: number) => `${count} files`,
   removeFromList: 'Remove from list',
+  sortList: 'Auto-sort',
+  sortListHint: 'Re-sort the whole list by the number at the end of each filename',
+  clearList: 'Clear list',
+  originPicked: 'Picked file',
 
   outputPathPlaceholder: 'Output path (drop a folder here)',
   outputFolderPlaceholder: 'Output folder',

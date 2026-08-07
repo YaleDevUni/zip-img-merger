@@ -17,16 +17,23 @@ export default function App() {
   const { t } = useI18n()
   const {
     state,
-    setSourceFolder,
+    addFolder,
+    addPickedFiles,
+    addFromDrop,
     setDeleteOriginals,
     setOutputFolder,
     setOutputFileName,
     reorderZips,
     removeZip,
+    sortZips,
+    clearZips,
     merge,
     reset,
   } = useMerge()
-  const { zipFiles, skipped, deleteOriginals, output, outputFileName, progress, status, result, scanError } = state
+  const {
+    zipFiles, skipped, duplicates, deleteOriginals, output, outputFileName,
+    progress, status, result, scanError,
+  } = state
   const [thumbSize, setThumbSize] = useState<ThumbSize>(50)
 
   if (!platform.available) return <UnsupportedBrowser />
@@ -86,7 +93,12 @@ export default function App() {
         </div>
       </div>
 
-      <DropZone onFolderSelect={setSourceFolder} disabled={isBusy} />
+      <DropZone
+        onFolderSelect={addFolder}
+        onDrop={addFromDrop}
+        onPickFiles={addPickedFiles}
+        disabled={isBusy}
+      />
 
       {status === 'scanning' && (
         <div style={{ color: 'var(--text-muted)', fontSize: 13, textAlign: 'center', padding: '8px 0' }}>
@@ -94,7 +106,7 @@ export default function App() {
         </div>
       )}
 
-      {scanError === 'no-zips-found' && status === 'idle' && (
+      {scanError === 'no-zips-found' && !isBusy && (
         <div style={{
           background: 'rgba(239,68,68,0.1)',
           border: '1px solid rgba(239,68,68,0.3)',
@@ -123,9 +135,31 @@ export default function App() {
         </div>
       )}
 
+      {/* 이미 담겨 있어 걸러진 항목 — 조용히 무시하면 왜 안 늘었는지 알 수 없다 */}
+      {duplicates.length > 0 && status !== 'done' && (
+        <div style={{
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
+          borderRadius: 8,
+          padding: '8px 14px',
+          color: 'var(--text-muted)',
+          fontSize: 12,
+          flexShrink: 0,
+        }}>
+          {t.duplicateZips(duplicates.length, duplicates.join(', '))}
+        </div>
+      )}
+
       {zipFiles.length > 0 && (
         <div style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
-          <FileList zipFiles={zipFiles} onReorder={reorderZips} onRemove={removeZip} thumbSize={thumbSize} />
+          <FileList
+            zipFiles={zipFiles}
+            onReorder={reorderZips}
+            onRemove={removeZip}
+            onSort={sortZips}
+            onClear={clearZips}
+            thumbSize={thumbSize}
+          />
         </div>
       )}
 
@@ -146,12 +180,26 @@ export default function App() {
         <ProgressBar progress={progress} total={zipFiles.length} />
       )}
 
+      {/* ZIP만 골라 담으면 어느 폴더에 쓸지 알 수 없다 — 고르기 전엔 병합할 수 없다 */}
+      {status === 'ready' && zipFiles.length > 0 && !output && (
+        <div style={{
+          color: 'var(--warning)',
+          fontSize: 12,
+          textAlign: 'center',
+          flexShrink: 0,
+        }}>
+          {t.errNoOutputFolder}
+        </div>
+      )}
+
       {(status === 'ready' || status === 'merging') && (
         <button
           onClick={merge}
-          disabled={status === 'merging' || zipFiles.length < 2}
+          disabled={status === 'merging' || zipFiles.length < 2 || !output}
           style={{
-            background: status === 'ready' && zipFiles.length >= 2 ? 'var(--accent)' : 'var(--accent-disabled)',
+            background: status === 'ready' && zipFiles.length >= 2 && output
+              ? 'var(--accent)'
+              : 'var(--accent-disabled)',
             color: '#fff',
             padding: '12px 24px',
             fontSize: 15,
